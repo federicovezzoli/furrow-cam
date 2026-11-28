@@ -1445,6 +1445,7 @@
     "holdingTabsPerModel": "Tabs per model",
     "placeHoldingTabs": "Place",
     "holdingTabCount": "{count, plural, =0 {No tabs} one {# tab} other {# tabs}}",
+    "holdingTabsEditHint": "Click a model's outline to add a tab, drag a tab to move it, click it to remove it.",
     "machineChanged": "{name} in your machines differs from this project's copy.",
     "machineChangedHint": "Update the project's copy to the machine's current settings? Toolpaths and G-code then use them.",
     "gcodeChanged": "changed",

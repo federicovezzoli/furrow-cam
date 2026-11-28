@@ -1445,6 +1445,7 @@
     "holdingTabsPerModel": "Puentes por modelo",
     "placeHoldingTabs": "Colocar",
     "holdingTabCount": "{count, plural, =0 {Sin puentes} one {# puente} other {# puentes}}",
+    "holdingTabsEditHint": "Haz clic en el contorno de un modelo para añadir un puente, arrastra un puente para moverlo, haz clic en él para quitarlo.",
     "machineChanged": "{name} en tus máquinas es distinta de la copia de este proyecto.",
     "machineChangedHint": "¿Actualizar la copia del proyecto con los ajustes actuales de la máquina? Las trayectorias y el G-code los usarán.",
     "gcodeChanged": "modificado",
