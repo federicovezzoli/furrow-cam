@@ -4,20 +4,24 @@ import { fullDocument, model } from "@furrow/document/fixtures";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { createMemoryHost } from "../lib/memory-host";
-import { useDocumentStore } from "../providers/workspace-stores";
+import { useDocumentStore, useWorkspaceStore } from "../providers/workspace-stores";
+import type { EditMode } from "../stores/workspace-store";
 import { renderWorkspace } from "../test-render";
 import { StockProperties } from "./stock-properties";
 
-type Seen = { document: ProjectDocument | null };
+type Seen = { document: ProjectDocument | null; editing?: EditMode | null };
 
 function Probe({ seen }: { seen: Seen }) {
   seen.document = useDocumentStore((s) => s.document);
+  seen.editing = useWorkspaceStore((s) => s.editing);
   return null;
 }
 
+/** What the probe saw last: the document as edited and what the viewport edits. */
+const seen: Seen = { document: null };
+
 /** Renders the stock properties of `document`, and returns the document as edited. */
 function render(document: ProjectDocument) {
-  const seen: Seen = { document: null };
   renderWorkspace(
     <>
       <StockProperties machines={[]} />
@@ -110,6 +114,19 @@ describe("StockProperties: two-sided (ADR-0060)", () => {
     expect(document().stock.tabs?.positions).toHaveLength(3);
     fireEvent.click(screen.getByRole("checkbox", { name: "Holding tabs" }));
     expect(document().stock.tabs).toBeNull();
+  });
+
+  it("edits the holding tabs in the viewport, until they're turned off (#607)", () => {
+    render({ ...createProjectDocument(), models: [model] });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Holding tabs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit in viewport" }));
+    expect(seen.editing).toBe("holdingTabs");
+    expect(screen.getByText(/Click a model's outline to add a tab/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(seen.editing).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Edit in viewport" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Holding tabs" }));
+    expect(seen.editing).toBeNull();
   });
 
   it("counts the tabs already placed round each model (#618)", () => {

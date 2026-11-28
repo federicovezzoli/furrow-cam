@@ -18,11 +18,13 @@ import { createDocumentStore } from "./document-store";
 import { drawingAnchor, expectClose } from "./drawing-test-utils";
 import { setModelOffset } from "./model-actions";
 import {
+  addHoldingTab,
   addLocatingPin,
   addTouchOff,
   autoPlaceHoldingTabs,
   moveHoldingTab,
   pickXYOrigin,
+  removeHoldingTab,
   removeTouchOff,
   setCustomOrigin,
   setCustomXYOrigin,
@@ -555,6 +557,29 @@ describe("holding tabs (#357)", () => {
     moveHoldingTab(store, 5, [3, 4]);
     expect(stock(store).tabs?.positions[1]).toEqual([1, 2]);
     expect(stock(store).tabs?.positions).toHaveLength(2);
+  });
+
+  it("are added on the model's outline and removed one at a time, each one undo step (#607)", () => {
+    const store = tabbedStore();
+    const far: [number, number] = [-500, -500];
+    expect(addHoldingTab(store, far)).toBe(false);
+    setHoldingTabs(store, true);
+    autoPlaceHoldingTabs(store, 1);
+    expect(addHoldingTab(store, far)).toBe(true);
+    const onOutline = nearestOnLoops(modelOutlines([model]), far)?.point;
+    expect(stock(store).tabs?.positions).toHaveLength(2);
+    expect(stock(store).tabs?.positions[1]).toEqual(onOutline);
+    store.getState().undo();
+    expect(stock(store).tabs?.positions).toHaveLength(1);
+    removeHoldingTab(store, 3);
+    removeHoldingTab(store, 0);
+    // The last one gone leaves the tabs on, holding nothing.
+    expect(stock(store).tabs?.positions).toEqual([]);
+    store.getState().undo();
+    expect(stock(store).tabs?.positions).toHaveLength(1);
+    const empty = createDocumentStore(createProjectDocument());
+    setHoldingTabs(empty, true);
+    expect(addHoldingTab(empty, far)).toBe(false);
   });
 
   it("are set at positions moved onto the model's outline, refused without tabs or a model", () => {

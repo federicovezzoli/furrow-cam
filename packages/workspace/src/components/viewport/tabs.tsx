@@ -54,7 +54,7 @@ import {
   restoreOvercut,
   setStartPlunge,
 } from "../../stores/operation-actions";
-import { moveHoldingTab } from "../../stores/stock-actions";
+import { addHoldingTab, moveHoldingTab, removeHoldingTab } from "../../stores/stock-actions";
 import { DashedLines, Lines } from "./lines";
 import { RENDER_ORDER } from "./scene-style";
 import { onStockTop, StockTopCatcher, useStockTopHover } from "./stock-top";
@@ -66,6 +66,20 @@ const TAB_GRAB_RADIUS = 6;
 const TAB_PICK_DISTANCE = 10;
 /** Pointer travel, in pixels, before a press on a tab becomes a drag rather than a click. */
 const TAB_DRAG_THRESHOLD = 3;
+
+/**
+ * Where a click, not a drag, lands on the nearest of `loops`, if within
+ * `TAB_PICK_DISTANCE` pixels of it.
+ */
+function pickOnLoops(event: ThreeEvent<MouseEvent>, loops: Point[][]) {
+  if (event.delta > TAB_DRAG_THRESHOLD) return null;
+  const point = onStockTop(event.ray);
+  const nearest = point && nearestOnLoops(loops, point);
+  // The top view is orthographic: its zoom is in pixels per millimetre.
+  return nearest && nearest.distance <= TAB_PICK_DISTANCE / event.camera.zoom
+    ? nearest.point
+    : null;
+}
 
 /** The selected operation, if any. */
 function useSelectedOperation(): Operation | undefined {
@@ -114,13 +128,8 @@ export function Tabs({ color }: { color: string }) {
   const bottom = tabs.fullHeight ? -height : -depth;
 
   function add(event: ThreeEvent<MouseEvent>) {
-    if (!operation || event.delta > TAB_DRAG_THRESHOLD) return;
-    const point = onStockTop(event.ray);
-    const nearest = point && nearestOnLoops(loops, point);
-    // The top view is orthographic: its zoom is in pixels per millimetre.
-    if (nearest && nearest.distance <= TAB_PICK_DISTANCE / event.camera.zoom) {
-      addTab(store, operation.id, nearest.point);
-    }
+    const point = operation && pickOnLoops(event, loops);
+    if (point) addTab(store, operation.id, point);
   }
 
   return (
@@ -156,7 +165,9 @@ export function Tabs({ color }: { color: string }) {
  * edge, as wide and thick as the tabs, just below the parting plane, or
  * through the whole stock for full-height ones, carried on inward to the
  * model's surface as its preview shows it (#608). In the
- * top view of the top side, dragging one moves it along the outlines.
+ * top view of the top side, dragging one moves it along the outlines; while
+ * the workspace edits them (#607), a click near an outline adds a tab there
+ * and a click on a tab removes it.
  */
 export function HoldingTabs({
   color,
@@ -167,8 +178,13 @@ export function HoldingTabs({
 }) {
   const stock = useDocumentStore((s) => s.document.stock);
   const models = useDocumentStore((s) => s.document.models);
-  const editing = useWorkspaceStore(
-    (s) => s.view === "top" && s.side === "top" && s.editing === null && !s.pickingZero,
+  const editing = useWorkspaceStore((s) => s.editing === "holdingTabs");
+  const draggable = useWorkspaceStore(
+    (s) =>
+      s.view === "top" &&
+      s.side === "top" &&
+      (s.editing === null || s.editing === "holdingTabs") &&
+      !s.pickingZero,
   );
   const store = useDocumentStoreApi();
   const loops = useMemo(() => modelOutlines(models), [models]);
@@ -183,28 +199,42 @@ export function HoldingTabs({
   // Drawn from the top side; two-sided, the tab hangs below the parting plane it tops there.
   const top = holdingTabTop(stock, tabs, false);
 
-  return strips.map(({ at, to }, index) => (
-    <TabMarker
-      // Positions have no ids; a marker keeps its index while dragged.
-      // biome-ignore lint/suspicious/noArrayIndexKey: see above
-      key={index}
-      frame={{
-        center: [(at[0] + to[0]) / 2, (at[1] + to[1]) / 2],
-        angle: Math.atan2(to[1] - at[1], to[0] - at[0]),
-      }}
-      z={top - thickness / 2}
-      editing={editing}
-      onMove={(point) => {
-        const nearest = nearestOnLoops(loops, point);
-        if (nearest) moveHoldingTab(store, index, nearest.point);
-      }}
-    >
-      <TabBox
-        size={[Math.hypot(to[0] - at[0], to[1] - at[1]), tabs.width, thickness]}
-        color={color}
-      />
-    </TabMarker>
-  ));
+  function add(event: ThreeEvent<MouseEvent>) {
+    const point = pickOnLoops(event, loops);
+    if (point) addHoldingTab(store, point);
+  }
+
+  return (
+    <>
+      {editing && (
+        // Below the tabs, so a click on one reaches it first and stops here.
+        <StockTopCatcher z={-stock.thickness - 1} onClick={add} />
+      )}
+      {strips.map(({ at, to }, index) => (
+        <TabMarker
+          // Positions have no ids; a marker keeps its index while dragged.
+          // biome-ignore lint/suspicious/noArrayIndexKey: see above
+          key={index}
+          frame={{
+            center: [(at[0] + to[0]) / 2, (at[1] + to[1]) / 2],
+            angle: Math.atan2(to[1] - at[1], to[0] - at[0]),
+          }}
+          z={top - thickness / 2}
+          editing={draggable}
+          onMove={(point) => {
+            const nearest = nearestOnLoops(loops, point);
+            if (nearest) moveHoldingTab(store, index, nearest.point);
+          }}
+          onRemove={editing ? () => removeHoldingTab(store, index) : undefined}
+        >
+          <TabBox
+            size={[Math.hypot(to[0] - at[0], to[1] - at[1]), tabs.width, thickness]}
+            color={color}
+          />
+        </TabMarker>
+      ))}
+    </>
+  );
 }
 
 /**

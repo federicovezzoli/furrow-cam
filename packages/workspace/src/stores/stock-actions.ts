@@ -424,6 +424,28 @@ export function moveHoldingTab(store: DocumentStore, index: number, position: Po
 }
 
 /**
+ * Adds a holding tab at the nearest model outline to `point`. Refused
+ * without tabs or a model; returns whether it was taken.
+ */
+export function addHoldingTab(store: DocumentStore, point: Point): boolean {
+  const { models, stock } = store.getState().document;
+  const nearest = nearestOnLoops(modelOutlines(models), point);
+  if (!stock.tabs || !nearest) return false;
+  store.getState().change("setStock.tabs.positions", (draft) => {
+    draft.stock.tabs?.positions.push(nearest.point);
+  });
+  return true;
+}
+
+/** Removes holding tab `index`; removing the last leaves no positions, not no tabs. */
+export function removeHoldingTab(store: DocumentStore, index: number) {
+  store.getState().change("setStock.tabs.positions", (draft) => {
+    const { tabs } = draft.stock;
+    if (tabs && index >= 0 && index < tabs.positions.length) tabs.positions.splice(index, 1);
+  });
+}
+
+/**
  * Sets how a two-sided project's turned-over stock is lined up, as one undo
  * step: on locating pins (#356), two 6 mm pins symmetric about the stock's
  * centre, two fifths of its length along the flip axis from it, through into

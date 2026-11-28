@@ -24,8 +24,8 @@ export type ModelImport = {
   warning?: { message: Translatable; modelId: string };
 };
 
-/** What the viewport edits on the selected operation. */
-export type EditMode = "tabs" | "startPoints" | "overcuts" | "holes";
+/** What the viewport edits: on the selected operation, or the stock's holding tabs (#607). */
+export type EditMode = "tabs" | "startPoints" | "overcuts" | "holes" | "holdingTabs";
 
 /**
  * Session state of the workspace (ADR-0010): never undoable, never saved.
@@ -72,7 +72,7 @@ export type WorkspaceState = {
   /**
    * Editing the selected profile's tabs or corner overcuts (#428), or the
    * selected profile's or engraving's start points (#426), or placing the
-   * selected drill's holes (#429), in the viewport. Only in the top view,
+   * selected drill's holes (#429), or the stock's holding tabs (#607), in the viewport. Only in the top view,
    * and ends when the selection or the view changes.
    */
   editing: EditMode | null;
@@ -453,6 +453,7 @@ export function createWorkspaceStore() {
               ) {
                 state.editing = null;
               }
+              if (state.editing === "holdingTabs" && !document.stock.tabs) state.editing = null;
               if (
                 state.editing === "overcuts" &&
                 !(operation?.type === "profile" && operation.params.cornerOvercuts)
