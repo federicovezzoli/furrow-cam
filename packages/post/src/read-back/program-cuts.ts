@@ -27,10 +27,10 @@ export type ProgramWarning = {
   line: number;
   /**
    * `unsupported`: the word is skipped. `unknownPosition`: the axes it moves
-   * are unknown until the program sets them again, and a move meanwhile was
-   * skipped, or taken to come straight down into the stock; one that finds the
-   * position again above the stock, such as a retract after probing, isn't
-   * worth a warning.
+   * are unknown until the program sets them again, and a move meanwhile, not
+   * known to end above the stock, was skipped or taken to come straight down
+   * into it. Finding the position again above the stock, such as by a retract
+   * after probing, or a rise and then an XY rapid, isn't worth a warning.
    */
   code: "unsupported" | "unknownPosition";
   /** The word as read, e.g. `G53` or `A10`. */
@@ -245,13 +245,14 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
     position = to;
     const known = (point: Vec3) => point.every(Number.isFinite);
     if (!known(from)) {
-      const above = known(to) && to[2] >= top;
+      const above = to[2] >= top;
       // A feed from where the tool isn't known can't be followed into the stock;
       // above it, e.g. a retract after probing, it cuts nothing.
-      if (motion !== 0 && !above) throw new ProgramReadError(number, "unknownStart");
+      if (motion !== 0 && !(above && known(to))) throw new ProgramReadError(number, "unknownStart");
       // Skipped, or taken to come straight down into the stock: what lost the position mattered.
       if (!above) warnings.push(...losses);
-      losses = [];
+      // A rise before X and Y are known doesn't settle it: the move that finds them may go down.
+      if (!above || known(to)) losses = [];
       if (known(to)) segment(number, [to[0], to[1], Math.max(to[2], top)], to);
       continue;
     }
