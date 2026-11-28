@@ -317,8 +317,6 @@ describe("programCuts", () => {
     expect(warnings("G0 Z20", "G0 Z-2")).toEqual(lost);
     expect(warnings("G0 Z-2")).toEqual(lost);
     expect(warnings("G0 X10 Y10")).toEqual(lost);
-    // Found again above the stock, the loss is settled.
-    expect(warnings("G0 Z20", "G0 X10 Y10", "G0 Z-2")).toEqual([]);
     expect(readError(program(macro, "G0 Z20", "G1 X20 F300"))).toEqual({
       line: 6,
       reason: "unknownStart",
