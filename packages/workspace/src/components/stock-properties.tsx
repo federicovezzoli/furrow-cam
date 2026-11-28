@@ -213,7 +213,8 @@ function TwoSidedSection() {
  * Holding tabs (PRD-0011 B5, ADR-0063, ADR-0086), which the 3D operations
  * leave between the part and the stock: their width and
  * thickness, and a number of them to spread round each model. The tabs are
- * dragged along the models' outlines in the top view.
+ * dragged along the models' outlines in the top view, and added or removed
+ * one at a time while editing them there (#607).
  */
 function HoldingTabsSection() {
   const store = useDocumentStoreApi();
@@ -229,6 +230,9 @@ function HoldingTabsSection() {
   // What a thickness was refused against: once either changes, it may fit.
   const [refused, setRefused] = useState<{ depth: number; tabs: HoldingTabs } | null>(null);
   const t = useTranslations("Stock");
+  const operation = useTranslations("Operation");
+  const editing = useWorkspaceStore((s) => s.editing === "holdingTabs");
+  const setEditing = useWorkspaceStore((s) => s.setEditing);
   const length = useLength(units);
   const depth = holdingTabsDepth(stock);
   const tooThick = refused !== null && refused.depth === depth && refused.tabs === tabs;
@@ -299,9 +303,20 @@ function HoldingTabsSection() {
               {t("placeHoldingTabs")}
             </Button>
           </div>
-          <p className="text-muted-foreground">
-            {t("holdingTabCount", { count: tabs.positions.length })}
-          </p>
+          <div className="flex items-center gap-2">
+            <span className="flex-1 text-muted-foreground">
+              {t("holdingTabCount", { count: tabs.positions.length })}
+            </span>
+            <Button
+              variant={editing ? "secondary" : "outline"}
+              size="compact"
+              aria-pressed={editing}
+              onClick={() => setEditing(editing ? null : "holdingTabs")}
+            >
+              {editing ? operation("done") : operation("editInViewport")}
+            </Button>
+          </div>
+          {editing && <p className="text-muted-foreground">{t("holdingTabsEditHint")}</p>}
         </div>
       )}
     </section>

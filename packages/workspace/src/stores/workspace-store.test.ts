@@ -102,6 +102,20 @@ describe("workspace store", () => {
     expect(store.getState().hiddenToolpathIds).toEqual(["c"]);
   });
 
+  it("edits the holding tabs in the top view of the top side, until they're gone (#607)", () => {
+    const store = createWorkspaceStore();
+    store.getState().setView("orbit");
+    store.getState().setSide("bottom");
+    store.getState().setEditing("holdingTabs");
+    expect(store.getState()).toMatchObject({ view: "top", side: "top", editing: "holdingTabs" });
+    const document = createProjectDocument();
+    const tabs = { width: 6, thickness: 2, fullHeight: false, positions: [] };
+    store.getState().prune({ ...document, stock: { ...document.stock, tabs } });
+    expect(store.getState().editing).toBe("holdingTabs");
+    store.getState().prune(document);
+    expect(store.getState().editing).toBeNull();
+  });
+
   it("simulates instead of editing tabs or picking the zero", () => {
     const store = createWorkspaceStore();
     expect(store.getState().simulating).toBe(false);
