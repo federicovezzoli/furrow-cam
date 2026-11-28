@@ -1,5 +1,11 @@
 # @furrow/desktop
 
+## 0.35.1
+
+### Patch Changes
+
+- Updated dependencies: @furrow/workspace@0.35.1
+
 ## 0.35.0
 
 ### Patch Changes
