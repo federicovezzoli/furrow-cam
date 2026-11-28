@@ -286,6 +286,45 @@ describe("programCuts", () => {
     });
   });
 
+  it("doesn't warn of a lost position the post's rise and XY rapid find again above the stock", () => {
+    const macro = "$LocalFS/Run=probe-xyz.nc";
+    const stocks: Stock[] = [
+      STOCK,
+      // A macro sets the project's zero, wherever that is.
+      { ...STOCK, xyOrigin: { anchor: "center" }, zOrigin: "machine_bed" },
+    ];
+    for (const stock of stocks) {
+      const read = (...start: string[]) => {
+        const moves = ["G0 Z20", "M3 S18000", "G0 X10 Y10", "G1 Z-1 F300", "G1 X20"];
+        return programCuts([TOOL, "G21", "G90", "G94", ...start, ...moves].join("\n"), stock);
+      };
+      for (const start of [["G92.1", macro], ["G92.1"], [macro]]) {
+        const { cuts, warnings } = read(...start);
+        expect(warnings).toEqual([]);
+        expect(cuts).toEqual(read().cuts);
+      }
+    }
+    const centred = programCuts(
+      [TOOL, macro, "G0 Z20", "G0 X10 Y10"].join("\n"),
+      stocks[1] as Stock,
+    );
+    expect(points(centred.cuts[0] as { segments: Float32Array })[1]).toEqual([60, 60, 10]);
+
+    // The rise leaves the loss pending, for a move that comes down into the stock.
+    const lost = [{ line: 4, code: "unknownPosition", word: macro }];
+    const warnings = (...lines: string[]) => programCuts(program(macro, ...lines), STOCK).warnings;
+    expect(warnings("G0 Z20", "G0 X10 Y10 Z-2")).toEqual(lost);
+    expect(warnings("G0 Z20", "G0 Z-2")).toEqual(lost);
+    expect(warnings("G0 Z-2")).toEqual(lost);
+    expect(warnings("G0 X10 Y10")).toEqual(lost);
+    // Found again above the stock, the loss is settled.
+    expect(warnings("G0 Z20", "G0 X10 Y10", "G0 Z-2")).toEqual([]);
+    expect(readError(program(macro, "G0 Z20", "G1 X20 F300"))).toEqual({
+      line: 6,
+      reason: "unknownStart",
+    });
+  });
+
   it("skips words it doesn't support, saying which and where", () => {
     const { warnings, cuts } = programCuts(program("G41 G1 X20 A10 F300", "M8", "M106"), STOCK);
     expect(warnings).toEqual([
