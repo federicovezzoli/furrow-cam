@@ -1,5 +1,11 @@
 # @furrow/workspace
 
+## 0.35.0
+
+### Minor Changes
+
+- Holding tabs can now be edited in the viewport, like profile tabs: click a model's outline to add one, click a tab to remove it, drag it to move it. ([#692](https://github.com/federicovezzoli/furrow-cam/pull/692))
+
 ## 0.34.0
 
 ### Minor Changes
