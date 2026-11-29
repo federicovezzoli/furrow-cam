@@ -56,6 +56,7 @@ It is **not** a full 3D CAM (relief only: no undercuts, 4th axis or tool tilting
 - **Import** SVG and DXF drawings, several per project, then move, size, rotate, mirror, centre or fit each one to the stock; and any number of STL or STEP models for relief carving, in the same project, so a relief and the profile that cuts it out live together. A model can sit below the stock top, and an operation that would cut into another model warns. Any model, imported or generated, downloads as an STL from the Objects tab
 - **Terrain from a map**: find a place, draw a rectangle, square, circle, ellipse or freehand area, preview the relief in 3D while choosing its size, exaggeration and base, and machine it like any model
 - **Relief from an image**: turn a greyscale PNG, JPEG or WebP into a relief model, inverted for a lithophane, and machine it like any model
+- **3D only where it's needed**: turn a model's outline and flat levels into drawings, then limit 3D roughing and finishing to the shapes you select, such as a box's carved rim, and cut the rest with faster pockets, profiles and drilling
 - **Patterns**: fill closed paths with one of 18 patterns that stay editable and follow the drawing when it moves, turns or resizes
 - **Objects tab**: every drawing, shape, path and model in one list, to select, hide or lock each one
 - **Text**: type text with bundled fonts (including a single-stroke font for engraving) or your own, then cut it or convert it into a drawing
