@@ -190,6 +190,7 @@ function plate(): ProjectDocument {
         tool: endMill,
         params: {
           side: "inside",
+          pastOpenSides: false,
           strategy: { type: "offset" },
           direction: "climb",
           stepOver: 40,
@@ -263,6 +264,7 @@ function svgPart(): ProjectDocument {
         tool: endMill,
         params: {
           side: "inside",
+          pastOpenSides: false,
           strategy: { type: "linear", angle: 45 },
           direction: "conventional",
           stepOver: 40,
@@ -425,6 +427,7 @@ function inchPanel(): ProjectDocument {
         tool: endMill,
         params: {
           side: "inside",
+          pastOpenSides: false,
           strategy: { type: "peel", start: "inside" },
           direction: "climb",
           stepOver: 40,
@@ -738,6 +741,7 @@ function pcShelf(): ProjectDocument {
     tool,
     params: {
       side: "inside",
+      pastOpenSides: false,
       strategy: { type: "linear", angle: 90 },
       direction: "climb",
       stepOver: 75,

@@ -968,6 +968,8 @@
     "pocketHint": "{hint}, alla passata dell’utensile.",
     "linearDirection": "Le passate lineari alternano la direzione; questa vale per i giri e la passata di finitura.",
     "finishLap": "Un giro sulle pareti e sulle isole a piena profondità.",
+    "pastOpenSides": "Svuota oltre i lati aperti",
+    "pastOpenSidesHint": "I lati sul contorno di un profilo esterno profondo almeno quanto la tasca vengono superati del raggio dell'utensile, così tra i due tagli non resta un velo di materiale. Taglia anche eventuali ponticelli di tenuta o morsetti in quel punto.",
     "drill": "Foratura",
     "drillHint": "Fori nei punti e nei cerchi. L’utensile scende nei punti e nei cerchi in cui entra con una tolleranza di {tolerance}{bore, select, yes {, e alesa i cerchi più grandi con un’elica al suo angolo di discesa.} other {; una punta da foratura non può alesare cerchi più grandi.}}",
     "peck": "Foratura a step",

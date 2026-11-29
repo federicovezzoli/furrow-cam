@@ -428,6 +428,18 @@ export const migrations: Readonly<Record<number, Migration>> = {
     }
     return doc;
   },
+  // #672: pockets can clear past their open sides (ADR-0098). Existing ones
+  // don't, so their toolpaths stay the same.
+  45: (doc) => {
+    if (Array.isArray(doc.operations)) {
+      for (const operation of doc.operations) {
+        if (isObject(operation) && operation.type === "pocket" && isObject(operation.params)) {
+          operation.params.pastOpenSides ??= false;
+        }
+      }
+    }
+    return doc;
+  },
 };
 
 /** Thrown when a document can't be upgraded to the current schema version. */

@@ -968,6 +968,8 @@
     "pocketHint": "{hint}, con la profundidad de pasada de la herramienta.",
     "linearDirection": "Las pasadas lineales alternan la dirección; esta se aplica a las vueltas y a la pasada de acabado.",
     "finishLap": "Una vuelta por las paredes y las islas a profundidad completa.",
+    "pastOpenSides": "Vaciar más allá de los lados abiertos",
+    "pastOpenSidesHint": "Los lados sobre el contorno de un perfil exterior al menos igual de profundo se rebasan el radio de la herramienta, para que no quede una capa fina entre los dos cortes. También corta los puentes de sujeción o las mordazas que haya ahí.",
     "drill": "Taladrado",
     "drillHint": "Agujeros en los puntos y los círculos. La herramienta penetra en los puntos y en los círculos en los que encaja con una tolerancia de {tolerance}{bore, select, yes {, y mandrina los círculos más grandes con una hélice a su ángulo de penetración.} other {; una broca no puede mandrinar círculos más grandes.}}",
     "peck": "Picoteo",

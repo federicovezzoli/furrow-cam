@@ -154,7 +154,13 @@ describe("migrations", () => {
       params: { direction: "climb", depth: 6, allowance: 0, finishPass: false, ramp: true },
     };
     const v3 = { ...doc, schemaVersion: 3, operations: [profile, pocket] };
-    const params = { ...pocket.params, side: "inside", strategy: { type: "offset" }, stepOver: 40 };
+    const params = {
+      ...pocket.params,
+      side: "inside",
+      pastOpenSides: false,
+      strategy: { type: "offset" },
+      stepOver: 40,
+    };
     expect(parseProjectDocument(v3).operations).toEqual([
       profile,
       { ...pocket, tool: profile.tool, params },
@@ -256,6 +262,7 @@ describe("migrations", () => {
       type: "pocket",
       params: {
         side: "inside",
+        pastOpenSides: false,
         strategy: { type: "offset" },
         direction: "climb",
         stepOver: 40,
@@ -426,6 +433,28 @@ describe("migrations", () => {
     expect(parseProjectDocument(v44)).toEqual({
       ...current,
       operations: [{ ...engrave, params: { ...params, taper: null } }],
+    });
+  });
+
+  it("keeps v45 pockets from clearing past their open sides", () => {
+    const current = fullDocument();
+    const [profile] = current.operations;
+    if (profile?.type !== "profile") throw new Error("fullDocument has a profile");
+    const params = {
+      side: "inside",
+      strategy: { type: "offset" },
+      direction: "climb",
+      stepOver: 40,
+      depth: 6,
+      allowance: 0,
+      finishPass: false,
+      ramp: true,
+    } as const;
+    const pocket = { ...profile, type: "pocket", params } as const;
+    const v45 = { ...current, schemaVersion: 45, operations: [pocket] };
+    expect(parseProjectDocument(v45)).toEqual({
+      ...current,
+      operations: [{ ...pocket, params: { ...params, pastOpenSides: false } }],
     });
   });
 
@@ -632,6 +661,7 @@ describe("migrations", () => {
       type: "pocket",
       params: {
         side: "inside",
+        pastOpenSides: false,
         strategy: { type: "offset" },
         direction: "climb",
         stepOver: 35,

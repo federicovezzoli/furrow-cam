@@ -363,6 +363,7 @@ describe("addPocketOperation", () => {
       targets: [whole(square)],
       tool: endMill,
       params: {
+        pastOpenSides: true,
         strategy: { type: "offset" },
         direction: "climb",
         depth: 9,

@@ -968,6 +968,8 @@
     "pocketHint": "{hint}, à la passe de l’outil.",
     "linearDirection": "Les passes linéaires alternent de sens ; celui-ci s’applique aux tours et à la passe de finition.",
     "finishLap": "Un tour sur les parois et les îlots à pleine profondeur.",
+    "pastOpenSides": "Dégager au-delà des côtés ouverts",
+    "pastOpenSidesHint": "Les côtés situés sur le contour d'un profil extérieur au moins aussi profond sont dépassés du rayon de l'outil, pour ne pas laisser de fine paroi entre les deux coupes. Les attaches de maintien ou les brides à cet endroit sont aussi entamées.",
     "drill": "Perçage",
     "drillHint": "Des trous aux points et aux cercles. L’outil plonge dans les points et dans les cercles où il entre à {tolerance} près{bore, select, yes {, et alèse les cercles plus grands en hélice à son angle de plongée.} other { ; un foret ne peut pas aléser de cercles plus grands.}}",
     "peck": "Débourrage",

@@ -112,3 +112,4 @@ Statuses: `Proposed` · `Accepted` · `Rejected` · `Deprecated` · `Superseded 
 | [0095](0095-models-import-at-their-size.md) | Models import at their size, even past the stock | Accepted |
 | [0096](0096-simulating-the-posted-program.md) | The simulator reads the posted program back, in `@furrow/post` | Accepted |
 | [0097](0097-simulator-plays-the-posted-program.md) | The simulator plays the program posted from the toolpaths ready | Accepted |
+| [0098](0098-pocket-sides-on-a-profiles-outline-are-open.md) | Pockets can clear past their sides on an outside profile's outline | Accepted |
