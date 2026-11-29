@@ -1,5 +1,15 @@
 # @furrow/workspace
 
+## 0.36.0
+
+### Minor Changes
+
+- New pockets clear past their sides on the outline of an outside profile at least as deep, by the tool radius, so no thin skin is left between the two cuts. Turn it on or off with *Clear past open sides*; pockets in existing projects have it off and don't change. ([#697](https://github.com/federicovezzoli/furrow-cam/pull/697))
+
+### Patch Changes
+
+- Updated dependencies: @furrow/document@0.31.0, @furrow/cam-core@0.29.0, @furrow/ui@0.12.1, @furrow/post@0.17.2
+
 ## 0.35.1
 
 ### Patch Changes
