@@ -75,11 +75,13 @@ export const DEFAULT_STEP_OVER = 40;
 /**
  * New pockets go half through the stock with offset clearing, climb milling,
  * ramping in: an end mill plunging straight into the middle of a pocket has
- * nowhere to clear its chips.
+ * nowhere to clear its chips. They clear past their open sides, or a skin is
+ * left there (ADR-0098).
  */
 export function defaultPocketParams(document: ProjectDocument): PocketParams {
   return {
     side: "inside",
+    pastOpenSides: true,
     strategy: { type: "offset" },
     direction: "climb",
     stepOver: DEFAULT_STEP_OVER,

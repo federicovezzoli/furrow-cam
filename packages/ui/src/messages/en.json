@@ -968,6 +968,8 @@
     "pocketHint": "{hint}, at the tool's step-down.",
     "linearDirection": "Linear passes alternate direction; this one applies to the laps and the finish pass.",
     "finishLap": "One lap on the walls and islands at full depth.",
+    "pastOpenSides": "Clear past open sides",
+    "pastOpenSidesHint": "Sides on the outline of an outside profile at least as deep are cleared past by the tool's radius, so no skin is left between the two cuts. This cuts into holding tabs or clamps there.",
     "drill": "Drill",
     "drillHint": "Holes at the points and circles. The tool plunges into the points and the circles it fits within {tolerance}{bore, select, yes {, and bores larger circles with a helix at its plunge angle.} other {; a drill bit can't bore larger circles.}}",
     "peck": "Peck",

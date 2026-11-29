@@ -138,6 +138,24 @@ describe("OperationProperties", () => {
     expect(pocket?.type === "pocket" && pocket.params.side).toBe("outside");
   });
 
+  it("clears past a new pocket's open sides, unless turned off (#672)", () => {
+    renderWorkspace(
+      <>
+        <Store />
+        <OperationProperties operationId={OPERATION_ID} />
+      </>,
+      createMemoryHost({ document: withPocket() }),
+    );
+    const past = screen.getByLabelText("Clear past open sides") as HTMLInputElement;
+    expect(past.checked).toBe(true);
+    fireEvent.click(past);
+    const [pocket] = store.getState().document.operations;
+    expect(pocket?.type === "pocket" && pocket.params.pastOpenSides).toBe(false);
+    // Only an inside pocket has open sides.
+    fireEvent.change(screen.getByLabelText("Side"), { target: { value: "on" } });
+    expect(screen.queryByLabelText("Clear past open sides")).toBeNull();
+  });
+
   it("sets what 3D finishing covers, with a margin (#396)", () => {
     const doc = { ...fullDocument(), models: [model], operations: [reliefFinish] };
     renderWorkspace(

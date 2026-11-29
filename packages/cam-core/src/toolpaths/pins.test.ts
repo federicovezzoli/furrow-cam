@@ -119,6 +119,7 @@ describe("locating pins", () => {
       type: "pocket",
       params: {
         side: "outside",
+        pastOpenSides: false,
         strategy: { type: "offset" },
         direction: "climb",
         stepOver: 40,

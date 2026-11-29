@@ -36,6 +36,14 @@ export function PocketFields({ operation }: { operation: PocketOperation }) {
     updatePocketParams(store, operation.id, changes),
   );
   const t = useTranslations("Operation");
+  // Of the fields that don't show their own.
+  const error =
+    errors.side ??
+    errors.pastOpenSides ??
+    errors.strategy ??
+    errors.direction ??
+    errors.finishPass ??
+    errors.ramp;
 
   const length = {
     layout: "inline",
@@ -64,6 +72,15 @@ export function PocketFields({ operation }: { operation: PocketOperation }) {
           ))}
         </NativeSelect>
       </Row>
+      {params.side === "inside" && (
+        <Checkbox
+          id="pocket-past-open-sides"
+          label={t("pastOpenSides")}
+          hint={t("pastOpenSidesHint")}
+          checked={params.pastOpenSides}
+          onChange={(pastOpenSides) => update("pastOpenSides", { pastOpenSides })}
+        />
+      )}
       <Row id="pocket-strategy" label={t("strategy")}>
         <NativeSelect
           id="pocket-strategy"
@@ -189,9 +206,9 @@ export function PocketFields({ operation }: { operation: PocketOperation }) {
         checked={params.ramp}
         onChange={(ramp) => update("ramp", { ramp })}
       />
-      {(errors.side ?? errors.strategy ?? errors.direction ?? errors.finishPass ?? errors.ramp) && (
+      {error && (
         <p role="alert" className="text-destructive">
-          {errors.side ?? errors.strategy ?? errors.direction ?? errors.finishPass ?? errors.ramp}
+          {error}
         </p>
       )}
     </section>

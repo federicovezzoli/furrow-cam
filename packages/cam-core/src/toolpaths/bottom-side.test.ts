@@ -72,6 +72,7 @@ const pocket = {
   stockSide: "top",
   params: {
     side: "inside",
+    pastOpenSides: false,
     strategy: { type: "offset" },
     direction: "climb",
     stepOver: 40,

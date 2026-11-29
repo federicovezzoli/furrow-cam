@@ -968,6 +968,8 @@
     "pocketHint": "{hint}, met de snedediepte van het gereedschap.",
     "linearDirection": "Lineaire banen wisselen van richting; deze geldt voor de rondgangen en de nafreesgang.",
     "finishLap": "Eén rondgang langs de wanden en eilanden op volle diepte.",
+    "pastOpenSides": "Voorbij open zijden vrijfrezen",
+    "pastOpenSidesHint": "Zijden op de omtrek van een minstens even diep buitenprofiel worden met de freesstraal overschreden, zodat er geen dun wandje tussen de twee sneden blijft staan. Bruggen of klemmen op die plek worden ook aangesneden.",
     "drill": "Boren",
     "drillHint": "Gaten op de punten en cirkels. Het gereedschap steekt in op de punten en in de cirkels waarin het binnen {tolerance} past{bore, select, yes {, en freest grotere cirkels uit met een helix onder de insteekhoek.} other {; een boor kan geen grotere cirkels uitfrezen.}}",
     "peck": "Pikboren",
