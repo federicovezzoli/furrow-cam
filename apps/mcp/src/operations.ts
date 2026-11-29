@@ -11,6 +11,7 @@ import {
   type ProjectDocument,
   ReliefFinishParams,
   ReliefRoughParams,
+  RoughingBoundary,
   type StockSide,
   stockPins,
   type Tool,
@@ -44,6 +45,7 @@ import {
   setDrillPins,
   setOperationEnabled,
   setOperationTargets,
+  setReliefBoundary,
   toolError,
   updateDrillParams,
   updateEngraveParams,
@@ -284,6 +286,33 @@ function configure(
   if (operation.type === "profile" && tabs !== undefined) setTabs(store, id, tabs);
 }
 
+/**
+ * Sets what 3D operation `id` covers: its `boundary`, if given, and the shapes
+ * of a `shapes` one, `inputs` or else those it has.
+ */
+function configureBoundary(
+  store: DocumentStore,
+  id: string,
+  boundaryInput: unknown,
+  inputs: TargetInput[] | undefined,
+) {
+  const { document } = store.getState();
+  const operation = findOperation(document, id);
+  if (operation.type !== "relief_finish" && operation.type !== "relief_rough") return;
+  if (boundaryInput === undefined && inputs === undefined) return;
+  const boundary =
+    boundaryInput === undefined
+      ? operation.params.boundary
+      : parsed(RoughingBoundary, boundaryInput, "boundary");
+  if (inputs !== undefined && boundary.type !== "shapes") {
+    throw new ToolError(
+      'A 3D operation takes targets only as its boundary: set boundary to {type: "shapes"}, or leave targets out.',
+    );
+  }
+  const targets = inputs === undefined ? operation.targets : targetsOf(document, inputs);
+  check(setReliefBoundary(store, id, boundary, targets));
+}
+
 /** Throws a `ToolError` with the app's message if operation `id` is no longer valid. */
 function validate(store: DocumentStore, id: string) {
   const operation = findOperation(store.getState().document, id);
@@ -303,7 +332,7 @@ function validate(store: DocumentStore, id: string) {
 }
 
 export type NewOperation = {
-  /** What a 2D operation cuts. */
+  /** What a 2D operation cuts, or the shapes bounding a 3D one. */
   targets?: TargetInput[];
   /** The model a 3D operation machines. */
   modelId?: string;
@@ -332,9 +361,6 @@ export function addOperation(
   const tool = resolveTool(library, choice);
   let targets: OperationTarget[] = [];
   if (isModelType(type)) {
-    if (inputs !== undefined) {
-      throw new ToolError("A 3D operation machines a model: give its modelId, not targets.");
-    }
     if (!document.models.some((model) => model.id === modelId)) {
       throw new ToolError(
         modelId === undefined
@@ -365,6 +391,7 @@ export function addOperation(
       throw new ToolError(error ? text(error) : `This tool can't cut a ${type} operation.`);
     }
     if (name !== undefined) check(renameOperation(store, id, name));
+    if (isModelType(type)) configureBoundary(store, id, settings?.boundary, inputs);
     if (settings) configure(store, library, id, settings, targets.length > 0);
     validate(store, id);
   });
@@ -386,13 +413,12 @@ export function editOperation(
   { name, enabled, targets, settings }: OperationEdit,
 ) {
   const operation = findOperation(project.store.getState().document, id);
-  if (targets !== undefined && isModelType(operation.type)) {
-    throw new ToolError("A 3D operation machines its model: it has no targets.");
-  }
   change(project, (store) => {
     if (name !== undefined) check(renameOperation(store, id, name));
     if (enabled !== undefined) setOperationEnabled(store, id, enabled);
-    if (targets !== undefined) {
+    if (isModelType(operation.type)) {
+      configureBoundary(store, id, settings?.boundary, targets);
+    } else if (targets !== undefined) {
       check(setOperationTargets(store, id, targetsOf(store.getState().document, targets)));
     }
     if (settings) configure(store, library, id, settings, targets !== undefined);

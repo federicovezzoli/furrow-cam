@@ -58,6 +58,52 @@ function expectRefused(run: () => unknown, message: RegExp) {
   expect(project.versions).toEqual([]);
 }
 
+describe("a 3D operation's shapes boundary (#699)", () => {
+  const boundary = { type: "shapes" };
+  const square = [{ shapeId: SQUARE_ID, paths: null }];
+  const tool = { toolId: "mill" };
+
+  beforeEach(() => {
+    // A .furrow.json can't hold a model's mesh, which these don't need.
+    project.store.getState().load({ ...fullDocument(), operations: [], models: [model] });
+  });
+
+  it.each(["relief_rough", "relief_finish"] as const)("adds and edits %s", (type) => {
+    const id = addOperation(project, library, type, {
+      modelId: model.id,
+      tool,
+      targets: [{ shapeId: SQUARE_ID }],
+      settings: { boundary, stockToLeave: 0.2 },
+    });
+    const now = () => operation(id);
+    expect(now()).toMatchObject({ targets: square, params: { boundary, stockToLeave: 0.2 } });
+
+    // Other targets alone, and other settings alone, keep the boundary.
+    editOperation(project, library, id, { targets: [{ shapeId: CIRCLE_ID }] });
+    editOperation(project, library, id, { settings: { stockToLeave: 0.1 } });
+    const circle = [{ shapeId: CIRCLE_ID, paths: null }];
+    expect(now()).toMatchObject({ targets: circle, params: { boundary, stockToLeave: 0.1 } });
+
+    editOperation(project, library, id, { settings: { boundary: { type: "stock" } } });
+    expect(now()).toMatchObject({ targets: [], params: { boundary: { type: "stock" } } });
+    editOperation(project, library, id, {
+      targets: [{ shapeId: SQUARE_ID }],
+      settings: { boundary },
+    });
+    expect(now()).toMatchObject({ targets: square, params: { boundary } });
+  });
+
+  it("refuses shapes without the boundary, and the boundary without shapes", () => {
+    const add = (options: object) => () =>
+      addOperation(project, library, "relief_rough", { modelId: model.id, tool, ...options });
+    const targets = [{ shapeId: SQUARE_ID }];
+    expectRefused(add({ targets }), /takes targets only as its boundary/);
+    expectRefused(add({ settings: { boundary } }), /Select closed paths/);
+    expectRefused(add({ targets: [], settings: { boundary } }), /Select closed paths/);
+    expectRefused(add({ targets, settings: { boundary: { type: "area" } } }), /boundary/);
+  });
+});
+
 describe("addOperation", () => {
   it("adds a profile of a drawing with the app's defaults and the given settings", () => {
     const id = addOperation(project, library, "profile", {
