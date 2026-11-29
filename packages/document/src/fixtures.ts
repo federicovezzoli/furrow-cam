@@ -302,7 +302,7 @@ export const reliefRough: ReliefRoughOperation = {
 
 export function fullDocument(): ProjectDocument {
   return {
-    schemaVersion: 46,
+    schemaVersion: 47,
     units: "in",
     stock: {
       width: 300,

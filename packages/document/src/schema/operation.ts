@@ -61,7 +61,7 @@ const operationFields = {
   name: Name,
   enabled: z.boolean(),
   stockSide: StockSide,
-  /** What this operation cuts, one target per shape. */
+  /** What this operation cuts, one target per shape; a 3D operation's `shapes` boundary. */
   targets: z.array(OperationTarget),
   /** Snapshot of the tool at the time it was picked (ADR-0003). */
   tool: Tool,
@@ -503,12 +503,15 @@ export type FinishingStrategy = z.infer<typeof FinishingStrategy>;
 /**
  * What 3D roughing clears and 3D finishing covers (ADR-0038, ADR-0064): the model's outline or the whole
  * stock, the tool's centre reaching its edges, or the model's outline grown
- * by `distance` millimetres, the tool staying inside it.
+ * by `distance` millimetres, the tool staying inside it. With `shapes`
+ * (ADR-0099), the area the operation's targets enclose (even-odd) within the
+ * model's outline, the tool's centre reaching its edges.
  */
 export const RoughingBoundary = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("model") }),
   z.strictObject({ type: z.literal("margin"), distance: PositiveLength }),
   z.strictObject({ type: z.literal("stock") }),
+  z.strictObject({ type: z.literal("shapes") }),
 ]);
 export type RoughingBoundary = z.infer<typeof RoughingBoundary>;
 export type RoughingBoundaryType = RoughingBoundary["type"];
@@ -535,11 +538,15 @@ export const ReliefFinishParams = z.strictObject({
 });
 export type ReliefFinishParams = z.infer<typeof ReliefFinishParams>;
 
-/** Operations on a model have no shapes to cut. */
-function refineModelTargets(operation: { targets: OperationTarget[] }, ctx: z.RefinementCtx) {
-  if (operation.targets.length > 0) {
-    ctx.addIssue({ code: "custom", path: ["targets"], message: "operation.modelNotShapes" });
-  }
+/** Operations on a model have shapes only as their boundary, which needs one. */
+function refineModelTargets(
+  operation: { targets: OperationTarget[]; params: { boundary: RoughingBoundary } },
+  ctx: z.RefinementCtx,
+) {
+  const bounded = operation.params.boundary.type === "shapes";
+  if (bounded === operation.targets.length > 0) return;
+  const message = bounded ? "operation.boundaryNeedsShapes" : "operation.modelNotShapes";
+  ctx.addIssue({ code: "custom", path: ["targets"], message });
 }
 
 export const ReliefFinishOperation = z
