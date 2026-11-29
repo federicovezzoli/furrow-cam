@@ -7,9 +7,10 @@ import {
   type Shape,
   type Tool,
 } from "@furrow/document";
-import { DRAWING_ID, model } from "@furrow/document/fixtures";
+import { DRAWING_ID, fullDocument, model, SQUARE_ID } from "@furrow/document/fixtures";
 import { describe, expect, it } from "vitest";
 import { createDocumentStore } from "./document-store";
+import { removeDrawing } from "./geometry-actions";
 import {
   addDrillOperation,
   addEngraveOperation,
@@ -40,6 +41,7 @@ import {
   setOperationEnabled,
   setOperationTargets,
   setOperationTool,
+  setReliefBoundary,
   setStartPlunge,
   toolError,
   updateDrillParams,
@@ -713,6 +715,68 @@ describe("addReliefFinishOperation", () => {
       stockToLeave: 0,
       rest: true,
     });
+  });
+});
+
+describe("setReliefBoundary (#699)", () => {
+  const targets = [{ shapeId: SQUARE_ID, paths: null }];
+  const shapes = { type: "shapes" } as const;
+
+  function bounded() {
+    const store = createDocumentStore({ ...fullDocument(), models: [model], operations: [] });
+    const id = addReliefFinishOperation(store, { modelId: model.id, tool: endMill }) as string;
+    expect(setReliefBoundary(store, id, shapes, targets)).toEqual({ ok: true });
+    return { store, id, operation: () => store.getState().document.operations[0] };
+  }
+
+  it("sets the boundary and its shapes in one undo step, and clears them in another", () => {
+    const { store, id, operation } = bounded();
+    expect(operation()).toMatchObject({ targets, params: { boundary: shapes } });
+    expect(ProjectDocument.safeParse(store.getState().document).success).toBe(true);
+    expect(setReliefBoundary(store, id, { type: "stock" }, targets)).toEqual({ ok: true });
+    expect(operation()).toMatchObject({ targets: [], params: { boundary: { type: "stock" } } });
+    store.getState().undo();
+    expect(operation()).toMatchObject({ targets, params: { boundary: shapes } });
+    store.getState().undo();
+    expect(operation()).toMatchObject({ targets: [], params: { boundary: { type: "model" } } });
+  });
+
+  it("needs a closed path, and takes shapes only as the boundary", () => {
+    const { store, id } = bounded();
+    const before = store.getState().document;
+    const error = { ok: false, error: { code: "operation.boundaryNeedsShapes" } };
+    expect(setReliefBoundary(store, id, shapes, [])).toEqual(error);
+    expect(setOperationTargets(store, id, [])).toEqual(error);
+    // It would leave the shapes behind.
+    expect(updateReliefFinishParams(store, id, { boundary: { type: "model" } })).toEqual({
+      ok: false,
+      error: { code: "operation.modelNotShapes" },
+    });
+    expect(store.getState().document).toBe(before);
+
+    const open = {
+      ...before,
+      geometry: before.geometry.map((shape) => ({
+        ...shape,
+        paths: shape.paths.map((path) => ({ ...path, closed: false })),
+      })),
+    };
+    expect(setReliefBoundary(createDocumentStore(open), id, shapes, targets)).toEqual(error);
+
+    expect(setReliefBoundary(store, id, { type: "model" }, [])).toEqual({ ok: true });
+    expect(setOperationTargets(store, id, targets)).toEqual({
+      ok: false,
+      error: { code: "operation.modelNotShapes" },
+    });
+  });
+
+  it("goes with the drawing it is bounded by, never covering the whole model instead", () => {
+    const { store, operation } = bounded();
+    const drawing = store.getState().document.drawings[0]?.id as string;
+    removeDrawing(store, drawing);
+    expect(operation()).toBeUndefined();
+    store.getState().undo();
+    expect(operation()).toMatchObject({ targets, params: { boundary: shapes } });
   });
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { MIN_LENGTH } from "@furrow/cam-core";
+import { MIN_LENGTH, reachesPastModel } from "@furrow/cam-core";
 import {
   type FinishingStrategy,
   RasterDirection,
@@ -10,9 +10,10 @@ import {
 import { NumberField } from "@furrow/ui/components/number-field";
 import { NativeSelect, NativeSelectOption } from "@furrow/ui/components/ui/native-select";
 import { useTranslations } from "use-intl";
+import { useSelectionTargets } from "../../hooks/use-selection-targets";
 import { useDocumentStore, useDocumentStoreApi } from "../../providers/workspace-stores";
 import { gestureHandlers } from "../../stores/gesture-handlers";
-import { updateReliefFinishParams } from "../../stores/operation-actions";
+import { setReliefBoundary, updateReliefFinishParams } from "../../stores/operation-actions";
 import {
   BoundaryFields,
   RestCheckbox,
@@ -36,8 +37,11 @@ export function ReliefFinishFields({ operation }: { operation: ReliefFinishOpera
   const store = useDocumentStoreApi();
   const units = useDocumentStore((s) => s.document.units);
   const { params, tool } = operation;
+  const selected = useSelectionTargets();
   const { errors, update } = useParamsUpdate(params, (changes) =>
-    updateReliefFinishParams(store, operation.id, changes),
+    changes.boundary
+      ? setReliefBoundary(store, operation.id, changes.boundary, selected)
+      : updateReliefFinishParams(store, operation.id, changes),
   );
   const t = useTranslations("Operation");
   const { strategy } = params;
@@ -178,7 +182,7 @@ export function ReliefFinishFields({ operation }: { operation: ReliefFinishOpera
         error={errors.boundary}
         onChange={(boundary) => update("boundary", { boundary })}
       />
-      {strategy.type === "waterline" && params.boundary.type !== "model" && (
+      {strategy.type === "waterline" && reachesPastModel(params.boundary) && (
         <p className="text-muted-foreground">{t("finishBoundaryWaterline")}</p>
       )}
       <RestCheckbox

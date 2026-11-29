@@ -602,6 +602,7 @@
       "flatBottomEndMill": "Só fresas de topo retas limpam um fundo plano",
       "onlyVBitsVCarve": "Só fresas em V fazem entalhe em V",
       "modelNotShapes": "Usina um modelo, não formas",
+      "boundaryNeedsShapes": "Selecione caminhos fechados em volta da parte do modelo a usinar",
       "peelStart": "O descascamento começa do centro ou da parede externa",
       "drillsCantCutSideways": "Brocas não cortam lateralmente: escolha uma fresa de topo ou uma fresa em V.",
       "pinsTopOnly": "Só uma furação no lado de cima sem formas pode furar os pinos de posicionamento"
@@ -705,6 +706,7 @@
       "skippedPoints": "{count, plural, one {# ponto ignorado} other {# pontos ignorados}}: use uma furação para eles.",
       "skippedOpenProfile": "{count, plural, one {# caminho aberto ignorado} other {# caminhos abertos ignorados}}: cortes por dentro e por fora precisam de caminhos fechados.",
       "skippedOpenPocket": "{count, plural, one {# caminho aberto ignorado} other {# caminhos abertos ignorados}}: rebaixos precisam de caminhos fechados.",
+      "skippedOpenBoundary": "{count, plural, one {# caminho aberto ignorado} other {# caminhos abertos ignorados}}: a área a usinar precisa de caminhos fechados.",
       "skippedOpenVCarve": "{count, plural, one {# caminho aberto ignorado} other {# caminhos abertos ignorados}}: o entalhe em V precisa de caminhos fechados.",
       "skippedSmallCircles": "{count, plural, one {# círculo menor que a ferramenta ignorado} other {# círculos menores que a ferramenta ignorados}}.",
       "skippedSmallPaths": "{count, plural, one {Ignorado # caminho fechado pequeno demais} other {Ignorados # caminhos fechados pequenos demais}} para a ferramenta.",
@@ -735,6 +737,7 @@
       "restCoarsened": "A área é grande demais para simular o material restante em resolução total: é simulada com células de {size, number} mm, então material mais estreito que {width, number} mm deixado pelas operações anteriores pode ser cortado na profundidade total.",
       "roughNothing": "O material a deixar cobre o modelo inteiro: não há nada para desbastar.",
       "marginOffStock": "A margem em volta do modelo não está sobre o material: não há nada para usinar.",
+      "boundaryEmpty": "As formas não cercam nenhuma parte do modelo: não há nada para usinar.",
       "restOperationFailed": "“{operation}” falhou, então o material que ela cortaria é considerado restante.",
       "noLocatingPins": "O projeto não tem pinos de posicionamento para furar.",
       "pinsOffStock": "Um pino de posicionamento está fora do material.",
@@ -895,18 +898,22 @@
     "boundaries": {
       "model": "Modelo",
       "margin": "Modelo e margem",
-      "stock": "Todo o material"
+      "stock": "Todo o material",
+      "shapes": "Formas selecionadas"
     },
     "boundaryHints": {
       "model": "O centro da ferramenta alcança as bordas do contorno do modelo.",
       "margin": "Limpa uma moldura desta largura em volta do contorno do modelo (pelo menos o raio da ferramenta), mantendo a ferramenta dentro dela: o topo do material além dela fica livre para zerar Z após uma troca de ferramenta.",
-      "stock": "O centro da ferramenta alcança as bordas do material: tudo em volta do modelo é limpo até o fundo dele."
+      "stock": "O centro da ferramenta alcança as bordas do material: tudo em volta do modelo é limpo até o fundo dele.",
+      "shapes": "Cobre só a área do modelo cercada pelas formas fechadas, sem os furos dentro delas. O centro da ferramenta alcança as bordas da área, então ela corta além delas até o seu raio, mas nunca dentro do modelo."
     },
     "finishBoundaryHints": {
       "model": "O centro da ferramenta alcança as bordas do contorno do modelo.",
       "margin": "Também faz o acabamento de uma moldura desta largura em volta do contorno do modelo (pelo menos o raio da ferramenta) até o fundo do modelo, ou até o plano de divisão em um projeto de dupla face, mantendo a ferramenta dentro dela, como o desbaste com a mesma margem.",
-      "stock": "O centro da ferramenta alcança as bordas do material: tudo em volta do modelo recebe acabamento até o fundo dele, ou até o plano de divisão em um projeto de dupla face."
+      "stock": "O centro da ferramenta alcança as bordas do material: tudo em volta do modelo recebe acabamento até o fundo dele, ou até o plano de divisão em um projeto de dupla face.",
+      "shapes": "Cobre só a área do modelo cercada pelas formas fechadas, sem os furos dentro delas. O centro da ferramenta alcança as bordas da área, então ela corta além delas até o seu raio, mas nunca dentro do modelo."
     },
+    "boundaryShapesTip": "Para usinar só uma parte do modelo, selecione formas fechadas em volta dela e escolha “{option}”.",
     "finishBoundaryWaterline": "Os contornos de linha d’água seguem as paredes do modelo e ficam no contorno dele: a margem e todo o material só valem para passadas paralelas e em espiral.",
     "finishing": {
       "parallel": "Paralelo",
@@ -932,8 +939,8 @@
     "asPicked": "{name} (como escolhida)",
     "newBit": "Nova fresa…",
     "shapes": "Formas",
-    "cutInstead": "Cortar {targets} em vez disso",
-    "selectToCut": "Selecione formas ou caminhos para cortá-los em vez disso",
+    "cutInstead": "Usar {targets} em vez disso",
+    "selectToCut": "Selecione formas ou caminhos para usá-los em vez disso",
     "useSelected": "Usar seleção",
     "unnamedShape": "Forma sem nome",
     "pathsOf": "{count} de {total} caminhos",
@@ -1132,7 +1139,7 @@
     "untitled": "Desenho",
     "shape": "Forma {n}",
     "path": "Caminho {n}",
-    "targeted": "Cortado pela operação selecionada",
+    "targeted": "Usado pela operação selecionada",
     "show": "Mostrar {name}",
     "hide": "Ocultar {name}",
     "lock": "Bloquear {name}",

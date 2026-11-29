@@ -602,6 +602,7 @@
       "flatBottomEndMill": "Solo le frese a candela piatte puliscono un fondo piatto",
       "onlyVBitsVCarve": "Solo le frese a V fanno il V-carve",
       "modelNotShapes": "Lavora un modello, non forme",
+      "boundaryNeedsShapes": "Seleziona percorsi chiusi attorno alla parte del modello da lavorare",
       "peelStart": "La spirale parte dal centro o dalla parete esterna",
       "drillsCantCutSideways": "Le punte da foratura non tagliano lateralmente: scegli una fresa a candela o una fresa a V.",
       "pinsTopOnly": "Solo una foratura sul lato superiore, senza forme, può forare i perni di riferimento"
@@ -705,6 +706,7 @@
       "skippedPoints": "{count, plural, one {Saltato # punto} other {Saltati # punti}}: foralo invece.",
       "skippedOpenProfile": "{count, plural, one {Saltato # percorso aperto} other {Saltati # percorsi aperti}}: i tagli interni ed esterni richiedono percorsi chiusi.",
       "skippedOpenPocket": "{count, plural, one {Saltato # percorso aperto} other {Saltati # percorsi aperti}}: le tasche richiedono percorsi chiusi.",
+      "skippedOpenBoundary": "{count, plural, one {Saltato # percorso aperto} other {Saltati # percorsi aperti}}: l'area da lavorare richiede percorsi chiusi.",
       "skippedOpenVCarve": "{count, plural, one {Saltato # percorso aperto} other {Saltati # percorsi aperti}}: il V-carve richiede percorsi chiusi.",
       "skippedSmallCircles": "{count, plural, one {Saltato # cerchio più piccolo} other {Saltati # cerchi più piccoli}} dell'utensile.",
       "skippedSmallPaths": "{count, plural, one {Saltato # percorso chiuso troppo piccolo} other {Saltati # percorsi chiusi troppo piccoli}} per l'utensile.",
@@ -735,6 +737,7 @@
       "restCoarsened": "L'area è troppo grande per simulare alla risoluzione piena il materiale rimasto: viene simulata con celle di {size, number} mm, quindi il materiale più stretto di {width, number} mm lasciato dalle operazioni precedenti potrebbe essere tagliato a profondità piena.",
       "roughNothing": "Il sovrametallo da lasciare copre tutto il modello: non c'è nulla da sgrossare.",
       "marginOffStock": "Il margine attorno al modello non è sul grezzo: non c'è nulla da lavorare.",
+      "boundaryEmpty": "Le forme non racchiudono alcuna parte del modello: non c'è nulla da lavorare.",
       "restOperationFailed": "“{operation}” non è riuscita, quindi il materiale che avrebbe tagliato si considera rimasto.",
       "noLocatingPins": "Il progetto non ha perni di riferimento da forare.",
       "pinsOffStock": "Un perno di riferimento è fuori dal grezzo.",
@@ -895,18 +898,22 @@
     "boundaries": {
       "model": "Modello",
       "margin": "Modello e margine",
-      "stock": "Tutto il grezzo"
+      "stock": "Tutto il grezzo",
+      "shapes": "Forme selezionate"
     },
     "boundaryHints": {
       "model": "Il centro dell’utensile arriva ai bordi del contorno del modello.",
       "margin": "Svuota una cornice di questa larghezza attorno al contorno del modello (almeno il raggio dell’utensile), tenendovi dentro l’utensile: la superficie del grezzo oltre resta per azzerare Z dopo un cambio utensile.",
-      "stock": "Il centro dell’utensile arriva ai bordi del grezzo: tutto attorno al modello viene svuotato fino al fondo."
+      "stock": "Il centro dell’utensile arriva ai bordi del grezzo: tutto attorno al modello viene svuotato fino al fondo.",
+      "shapes": "Copre solo l'area del modello racchiusa dalle forme chiuse, esclusi i fori al loro interno. Il centro dell'utensile raggiunge i bordi dell'area, quindi taglia oltre i bordi fino al suo raggio, ma mai dentro il modello."
     },
     "finishBoundaryHints": {
       "model": "Il centro dell'utensile raggiunge i bordi del contorno del modello.",
       "margin": "Rifinisce anche una cornice di questa larghezza attorno al contorno del modello (almeno il raggio dell'utensile) fino al fondo del modello, o al piano di separazione in un progetto a due lati, tenendo l'utensile al suo interno, come la sgrossatura con lo stesso margine.",
-      "stock": "Il centro dell'utensile raggiunge i bordi del grezzo: tutto attorno al modello viene rifinito fino al suo fondo, o al piano di separazione in un progetto a due lati."
+      "stock": "Il centro dell'utensile raggiunge i bordi del grezzo: tutto attorno al modello viene rifinito fino al suo fondo, o al piano di separazione in un progetto a due lati.",
+      "shapes": "Copre solo l'area del modello racchiusa dalle forme chiuse, esclusi i fori al loro interno. Il centro dell'utensile raggiunge i bordi dell'area, quindi taglia oltre i bordi fino al suo raggio, ma mai dentro il modello."
     },
+    "boundaryShapesTip": "Per lavorare solo una parte del modello, seleziona le forme chiuse che la racchiudono, poi scegli «{option}».",
     "finishBoundaryWaterline": "I contorni a Z costante seguono le pareti del modello e restano sul suo contorno: il margine e tutto il grezzo valgono solo per le passate parallele e a spirale.",
     "finishing": {
       "parallel": "Parallela",
@@ -932,8 +939,8 @@
     "asPicked": "{name} (come scelta)",
     "newBit": "Nuova fresa…",
     "shapes": "Forme",
-    "cutInstead": "Taglia invece {targets}",
-    "selectToCut": "Seleziona forme o percorsi per tagliarli invece",
+    "cutInstead": "Usa invece {targets}",
+    "selectToCut": "Seleziona forme o percorsi per usarli invece",
     "useSelected": "Usa la selezione",
     "unnamedShape": "Forma senza nome",
     "pathsOf": "{count} di {total} percorsi",
@@ -1132,7 +1139,7 @@
     "untitled": "Disegno",
     "shape": "Forma {n}",
     "path": "Percorso {n}",
-    "targeted": "Tagliato dall’operazione selezionata",
+    "targeted": "Usato dall’operazione selezionata",
     "show": "Mostra {name}",
     "hide": "Nascondi {name}",
     "lock": "Blocca {name}",

@@ -5,6 +5,7 @@ import {
   model,
   OPERATION_ID,
   reliefFinish,
+  reliefRough,
   SQUARE_ID,
   vBit,
 } from "@furrow/document/fixtures";
@@ -172,6 +173,74 @@ describe("OperationProperties", () => {
       distance: 5,
     });
     expect(screen.getByText("Margin")).toBeTruthy();
+  });
+
+  it.each([
+    [reliefRough, "Clear"],
+    [reliefFinish, "Cover"],
+  ])("limits a 3D operation to the selected shapes (#699): $name", (operation, label) => {
+    const full = fullDocument();
+    const OPEN_ID = "00000000-0000-4000-8000-0000000000a1";
+    const open = full.geometry
+      .filter(({ id }) => id === SQUARE_ID)
+      .map((shape) => ({
+        ...shape,
+        id: OPEN_ID,
+        paths: shape.paths.map((path) => ({ ...path, closed: false })),
+      }));
+    const doc = {
+      ...full,
+      geometry: [...full.geometry, ...open],
+      models: [model],
+      operations: [operation],
+    };
+    renderWorkspace(
+      <>
+        <Store />
+        <OperationProperties operationId={operation.id} />
+      </>,
+      createMemoryHost({ document: doc }),
+    );
+    const current = () => {
+      const [first] = store.getState().document.operations;
+      if (first?.type !== operation.type) throw new Error("not the 3D operation");
+      return { boundary: first.params.boundary, targets: first.targets };
+    };
+    const pick = (value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+    const tip = /select closed shapes around it, then pick “Selected shapes”/;
+    expect(screen.getByText(tip)).toBeTruthy();
+
+    // Nothing selected: says what to select, and changes nothing.
+    pick("shapes");
+    expect(screen.getByRole("alert").textContent).toContain("Select closed paths");
+    expect(current()).toEqual({ boundary: { type: "model" }, targets: [] });
+
+    act(() => workspace.getState().selectPaths([{ shapeId: SQUARE_ID, path: 0 }]));
+    pick("shapes");
+    const bounded = {
+      boundary: { type: "shapes" },
+      targets: [{ shapeId: SQUARE_ID, paths: null }],
+    };
+    expect(current()).toEqual(bounded);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText(model.fileName)).toBeTruthy();
+    expect(screen.getByText("Use selected")).toBeTruthy();
+    expect(screen.queryByText(tip)).toBeNull();
+
+    // An open path encloses nothing: says so, and keeps the shapes.
+    act(() => workspace.getState().selectPaths([{ shapeId: OPEN_ID, path: 0 }]));
+    fireEvent.click(screen.getByText("Use selected"));
+    expect(screen.getByRole("alert").textContent).toContain("Select closed paths");
+    expect(current()).toEqual(bounded);
+
+    pick("stock");
+    expect(screen.getByText(tip)).toBeTruthy();
+    expect(current()).toEqual({ boundary: { type: "stock" }, targets: [] });
+    expect(screen.queryByText("Use selected")).toBeNull();
+    act(() => store.getState().undo());
+    expect(current()).toEqual(bounded);
   });
 
   it("edits start points in the viewport, ending tab editing (#426)", () => {

@@ -602,6 +602,7 @@
       "flatBottomEndMill": "Only flat end mills clear a flat bottom",
       "onlyVBitsVCarve": "Only V-bits V-carve",
       "modelNotShapes": "Machines a model, not shapes",
+      "boundaryNeedsShapes": "Select closed paths around the part of the model to machine",
       "peelStart": "Peeling starts from the centre or the outer wall",
       "drillsCantCutSideways": "Drill bits can't cut sideways: pick an end mill or a V-bit.",
       "pinsTopOnly": "Only a top-side drill with no shapes can drill the locating pins"
@@ -705,6 +706,7 @@
       "skippedPoints": "Skipped {count, plural, one {# point} other {# points}}: drill them instead.",
       "skippedOpenProfile": "Skipped {count, plural, one {# open path} other {# open paths}}: inside and outside cuts need closed paths.",
       "skippedOpenPocket": "Skipped {count, plural, one {# open path} other {# open paths}}: pockets need closed paths.",
+      "skippedOpenBoundary": "Skipped {count, plural, one {# open path} other {# open paths}}: the area to machine needs closed paths.",
       "skippedOpenVCarve": "Skipped {count, plural, one {# open path} other {# open paths}}: V-carving needs closed paths.",
       "skippedSmallCircles": "Skipped {count, plural, one {# circle} other {# circles}} smaller than the tool.",
       "skippedSmallPaths": "Skipped {count, plural, one {# closed path} other {# closed paths}} too small for the tool.",
@@ -735,6 +737,7 @@
       "restCoarsened": "The area is too large to simulate the stock left at full resolution: it is simulated with cells of {size, number} mm, so material narrower than {width, number} mm the operations before left may be cut at full depth.",
       "roughNothing": "The stock to leave covers the whole model: there is nothing to rough out.",
       "marginOffStock": "The margin around the model isn't on the stock: there is nothing to machine.",
+      "boundaryEmpty": "The shapes enclose no part of the model: there is nothing to machine.",
       "restOperationFailed": "“{operation}” failed, so the material it would cut is taken as left.",
       "noLocatingPins": "The project has no locating pins to drill.",
       "pinsOffStock": "A locating pin is off the stock.",
@@ -895,18 +898,22 @@
     "boundaries": {
       "model": "Model",
       "margin": "Model and margin",
-      "stock": "Whole stock"
+      "stock": "Whole stock",
+      "shapes": "Selected shapes"
     },
     "boundaryHints": {
       "model": "The tool's centre reaches the edges of the model's outline.",
       "margin": "Clears a frame this wide around the model's outline (at least the tool's radius), keeping the tool inside it: the stock top beyond is left for zeroing Z after a tool change.",
-      "stock": "The tool's centre reaches the edges of the stock: everything around the model is cleared down to its bottom."
+      "stock": "The tool's centre reaches the edges of the stock: everything around the model is cleared down to its bottom.",
+      "shapes": "Covers only the area the closed shapes enclose on the model, leaving out the holes between them. The tool's centre reaches the area's edges, so it cuts up to its radius past them, but never into the model."
     },
     "finishBoundaryHints": {
       "model": "The tool's centre reaches the edges of the model's outline.",
       "margin": "Also finishes a frame this wide around the model's outline (at least the tool's radius) down to the model's bottom, or the parting plane on a two-sided project, keeping the tool inside it, like roughing with the same margin.",
-      "stock": "The tool's centre reaches the edges of the stock: everything around the model is finished down to its bottom, or the parting plane on a two-sided project."
+      "stock": "The tool's centre reaches the edges of the stock: everything around the model is finished down to its bottom, or the parting plane on a two-sided project.",
+      "shapes": "Covers only the area the closed shapes enclose on the model, leaving out the holes between them. The tool's centre reaches the area's edges, so it cuts up to its radius past them, but never into the model."
     },
+    "boundaryShapesTip": "To machine only part of the model, select closed shapes around it, then pick “{option}”.",
     "finishBoundaryWaterline": "Waterline contours follow the model's walls and stay on its outline: the margin and the whole stock only apply to parallel and spiral passes.",
     "finishing": {
       "parallel": "Parallel",
@@ -932,8 +939,8 @@
     "asPicked": "{name} (as picked)",
     "newBit": "New bit…",
     "shapes": "Shapes",
-    "cutInstead": "Cut the {targets} instead",
-    "selectToCut": "Select shapes or paths to cut them instead",
+    "cutInstead": "Use the {targets} instead",
+    "selectToCut": "Select shapes or paths to use them instead",
     "useSelected": "Use selected",
     "unnamedShape": "Unnamed shape",
     "pathsOf": "{count} of {total} paths",
@@ -1132,7 +1139,7 @@
     "untitled": "Drawing",
     "shape": "Shape {n}",
     "path": "Path {n}",
-    "targeted": "Cut by the selected operation",
+    "targeted": "Used by the selected operation",
     "show": "Show {name}",
     "hide": "Hide {name}",
     "lock": "Lock {name}",
