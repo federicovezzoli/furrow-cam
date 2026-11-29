@@ -10,6 +10,7 @@ import type {
 } from "@furrow/document";
 import { composeAffine } from "../../geometry/affine";
 import type { Rect } from "../../geometry/bounds";
+import type { Polygon } from "../../geometry/clipper";
 import { boxRect } from "../../scene/model";
 import { type Flip, type ModelView, modelView } from "../../scene/sides";
 import type { Vec3 } from "../../scene/stock";
@@ -23,6 +24,7 @@ import {
 } from "../../simulation/simulation";
 import type { ToolpathMessage } from "../messages";
 import { type Toolpath, ToolpathBuilder } from "../toolpath";
+import { CentreArea, chainRuns, linkInside, type RowRun, ringsRect, samplesInside } from "./area";
 import { rasterizeTriangles } from "./mesh-raster";
 
 /**
@@ -1135,6 +1137,8 @@ export type ReliefFinishOptions = {
   entryClearance: number;
   /** The stock seen from above, for the `stock` and `margin` boundaries (`finishingBoundary`). */
   stock?: Rect | null;
+  /** For the `shapes` boundary, the area's rings (`shapesArea`) in this side's stock coordinates. */
+  rings?: readonly Polygon[];
   /** The stock's bottom, below which nothing is cut; `null` for no limit. */
   stockBottom?: number | null;
   /** A two-sided project's parting plane, below which this side cuts nothing around the model (ADR-0063); `null` for none. */
@@ -1169,6 +1173,8 @@ export type FinishSetup = {
   grid: ReliefGrid;
   /** What the tool's centre covers (`roughingArea`), its four corners in the grid's coordinates, inside it or past it. */
   area: [number, number][];
+  /** For the `shapes` boundary, the part of `area` the tool's centre covers, in the grid's coordinates. */
+  within: CentreArea | null;
   heights: Float32Array;
   profile: CutterProfile;
   /** The touch-off pad, as a disc in the grid's coordinates, or none. */
@@ -1183,11 +1189,29 @@ export type FinishSetup = {
 };
 
 /**
- * What a 3D finishing operation covers (ADR-0064): its boundary, but the
- * model's outline for waterline, whose contours follow the model's walls.
+ * What a 3D finishing operation covers (ADR-0064): its boundary, but for
+ * waterline, whose contours follow the model's walls, nothing past the
+ * model's outline.
  */
 export function finishingBoundary({ strategy, boundary }: ReliefFinishParams): RoughingBoundary {
-  return strategy.type === "waterline" ? { type: "model" } : boundary;
+  return strategy.type === "waterline" && reachesPastModel(boundary) ? { type: "model" } : boundary;
+}
+
+/** Whether `boundary` covers more than the model's outline, and so depends on the stock. */
+export function reachesPastModel({ type }: RoughingBoundary): boolean {
+  return type === "margin" || type === "stock";
+}
+
+/** The area `rings` (in stock coordinates) bound, in `grid`'s coordinates. */
+export function gridArea(rings: readonly Polygon[], grid: ReliefGrid): CentreArea {
+  return new CentreArea(
+    rings.map((ring) =>
+      ring.map((point): Point => {
+        const [u, v] = toPassFrame(grid.angle, point);
+        return [u - grid.origin[0], v - grid.origin[1]];
+      }),
+    ),
+  );
 }
 
 /**
@@ -1207,6 +1231,7 @@ export function* finishSetupSteps(
   angle: number,
   {
     stock = null,
+    rings = [],
     stockBottom = null,
     parting = null,
     flip = null,
@@ -1221,11 +1246,11 @@ export function* finishSetupSteps(
   const wanted = reliefCellSize(tool);
   const radius = tool.diameter / 2;
   const boundary = finishingBoundary(params);
-  const margin = boundary.type === "model" ? 0 : params.stockToLeave + radius + wanted;
+  const margin = reachesPastModel(boundary) ? params.stockToLeave + radius + wanted : 0;
   const view = modelView(model, flip, parting);
   const grid = reliefGrid(view, angle, wanted, MAX_RELIEF_CELLS, margin);
   if (!grid) return { warning: NO_AREA_WARNING };
-  const covered = roughingArea(boundary, view, stock, radius);
+  const covered = roughingArea(boundary, view, stock, radius, rings);
   if (!covered) return { warning: { code: "toolpath.marginOffStock" } };
   const area = rectCorners(covered).map((corner): [number, number] => {
     const [u, v] = toPassFrame(angle, corner);
@@ -1267,6 +1292,7 @@ export function* finishSetupSteps(
     setup: {
       grid,
       area,
+      within: boundary.type === "shapes" ? gridArea(rings, grid) : null,
       heights,
       profile,
       discs,
@@ -1289,20 +1315,24 @@ export function* finishSetupSteps(
  *   that is more, so finishing never meets uncut material at the model's
  *   edge. The tool stays inside it, except where it reaches the stock's
  *   edge: there the centre goes to the edge, as for the whole stock.
+ * - `shapes`: the rectangle around `rings`, which the centre stays inside
+ *   (`CentreArea`).
  *
  * Without `stock`, the whole stock is the model's outline and a margin isn't
  * clipped. `null` when the margin leaves the tool no room inside the stock:
  * the model is off the stock, or only a sliver narrower than the tool of the
- * margin is on it.
+ * margin is on it; or when `shapes` has no rings.
  */
 export function roughingArea(
   boundary: RoughingBoundary,
   model: Pick<ModelView, "box">,
   stock: Rect | null,
   radius: number,
+  rings: readonly Polygon[] = [],
 ): Rect | null {
   const rect = boxRect(model.box);
   if (boundary.type === "model") return rect;
+  if (boundary.type === "shapes") return ringsRect(rings);
   if (boundary.type === "stock") return stock ?? rect;
   const grow = Math.max(boundary.distance, radius);
   const side = (edge: number, direction: 1 | -1, stockEdge: number | undefined) => {
@@ -1371,13 +1401,18 @@ export function restCoarsenedWarning(grid: ReliefGrid): ToolpathMessage {
  * the tool's reach. Across the gaps the tool rapids at the entry
  * clearance above what is left; it enters at that clearance too, and
  * links zig-zag passes only when they are close.
+ *
+ * Within shapes (ADR-0099), each pass is cut only where it is inside them,
+ * links stay inside too, and laps along the area's edges come last
+ * (`edgeLaps`).
  */
 export function* parallelPassesSteps(
   operation: ReliefFinishOperation,
-  { grid, area, dropper, floor, restDropper, warnings }: FinishSetup,
+  setup: FinishSetup,
   strategy: Extract<FinishingStrategy, { type: "parallel" }>,
   { safeZ, entryClearance }: Pick<ReliefFinishOptions, "safeZ" | "entryClearance">,
 ): Generator<number, Toolpath> {
+  const { grid, area, within, dropper, floor, restDropper, warnings } = setup;
   const { tool, params } = operation;
   const { cellWidth, cellHeight } = grid;
   // Passes run along row centres, where the heights are exact: from the
@@ -1400,7 +1435,7 @@ export function* parallelPassesSteps(
   const maxLink = 2 * finishingDiameter(tool);
   const builder = new ToolpathBuilder(safeZ, entryClearance);
   const zigzag = strategy.direction === "zigzag";
-  let previous: { u: number; v: number; z: number } | null = null;
+  let previous: Dropped | null = null;
   let reversed = false;
 
   const at = (u: number, v: number, z: number): Vec3 => [...toStock(grid, u, v), z];
@@ -1410,105 +1445,192 @@ export function* parallelPassesSteps(
     builder.feed([x, y, z], tool.plungeRate);
   }
 
+  const rows: RowRun[][] = [];
   for (let line = 0; line < count; line++) {
     const row =
       firstRow + (count > 1 ? Math.round((line * (finalRow - firstRow)) / (count - 1)) : 0);
     if (row === lastRow) continue;
     lastRow = row;
-    const v = (row + 0.5) * cellHeight;
-    const span = outlineSpan(area, v);
+    const span = outlineSpan(area, (row + 0.5) * cellHeight);
     const first = span ? Math.ceil(span[0] / cellWidth - 0.5) : 1;
     const last = span ? Math.floor(span[1] / cellWidth - 0.5) : 0;
-    if (first <= last) {
-      const samples = last - first + 1;
-      const pass = tips.subarray(0, samples);
-      pass.fill(floor);
-      dropper.dropLine(v, first, last, pass);
-      const left = stockTips.subarray(0, samples);
-      let runs: [number, number][] = [[0, samples - 1]];
-      if (restDropper) {
-        // Only stock more than `REST_MATERIAL` above the pass counts, so the
-        // tool dropped onto it starts there, which spares scanning most cells.
-        for (let i = 0; i < samples; i++) left[i] = (pass[i] as number) + REST_MATERIAL;
-        restDropper.dropLine(v, first, last, left);
-        runs = remainingRuns(
-          (i) => (left[i] as number) > (pass[i] as number) + REST_MATERIAL,
-          samples,
-          gap,
+    rows.push(rowRuns(within, grid, row, first, last));
+  }
+  const rowsInOrder = chainRuns(rows);
+  for (const [line, { row, first, last }] of rowsInOrder.entries()) {
+    const v = (row + 0.5) * cellHeight;
+    const samples = last - first + 1;
+    const pass = tips.subarray(0, samples);
+    pass.fill(floor);
+    dropper.dropLine(v, first, last, pass);
+    const left = stockTips.subarray(0, samples);
+    let runs: [number, number][] = [[0, samples - 1]];
+    if (restDropper) {
+      // Only stock more than `REST_MATERIAL` above the pass counts, so the
+      // tool dropped onto it starts there, which spares scanning most cells.
+      for (let i = 0; i < samples; i++) left[i] = (pass[i] as number) + REST_MATERIAL;
+      restDropper.dropLine(v, first, last, left);
+      runs = remainingRuns(
+        (i) => (left[i] as number) > (pass[i] as number) + REST_MATERIAL,
+        samples,
+        gap,
+      );
+    }
+    if (reversed) {
+      pass.reverse();
+      left.reverse();
+      runs = runs.map(([a, b]): [number, number] => [samples - 1 - b, samples - 1 - a]).reverse();
+    }
+    const u = (i: number) => ((reversed ? last - i : first + i) + 0.5) * cellWidth;
+    /** The entry clearance above what the earlier operations left under the tool at sample `i`. */
+    const entryAt = (i: number) =>
+      restDropper
+        ? Math.min(builder.clearance, restDropper.highestUnder(u(i), u(i), v) + builder.clearance)
+        : builder.clearance;
+    for (const [index, [a, b]] of runs.entries()) {
+      const startU = u(a);
+      const start = at(startU, v, pass[a] as number);
+      if (index > 0) {
+        // Across the gap, clear of what is left there.
+        const before = runs[index - 1]?.[1] as number;
+        const lift = liftHeight(
+          (restDropper as RestDropper).highestUnder(u(before), u(a), v),
+          (i) => pass[i] as number,
+          before,
+          a,
+          builder.clearance,
+          safeZ,
         );
-      }
-      if (reversed) {
-        pass.reverse();
-        left.reverse();
-        runs = runs.map(([a, b]): [number, number] => [samples - 1 - b, samples - 1 - a]).reverse();
-      }
-      const u = (i: number) => ((reversed ? last - i : first + i) + 0.5) * cellWidth;
-      /** The entry clearance above what the earlier operations left under the tool at sample `i`. */
-      const entryAt = (i: number) =>
-        restDropper
-          ? Math.min(builder.clearance, restDropper.highestUnder(u(i), u(i), v) + builder.clearance)
-          : builder.clearance;
-      for (const [index, [a, b]] of runs.entries()) {
-        const startU = u(a);
-        const start = at(startU, v, pass[a] as number);
-        if (index > 0) {
-          // Across the gap, clear of what is left there.
-          const before = runs[index - 1]?.[1] as number;
-          const lift = liftHeight(
-            (restDropper as RestDropper).highestUnder(u(before), u(a), v),
-            (i) => pass[i] as number,
-            before,
-            a,
-            builder.clearance,
-            safeZ,
-          );
-          const [x, y] = toStock(grid, u(before), v);
-          builder.rapid([x, y, lift]);
-          builder.rapid([start[0], start[1], lift]);
-          enter(start, entryAt(a));
-        } else if (
+        const [x, y] = toStock(grid, u(before), v);
+        builder.rapid([x, y, lift]);
+        builder.rapid([start[0], start[1], lift]);
+        enter(start, entryAt(a));
+      } else {
+        // A link that follows the model to the next pass, or over the top.
+        const near =
           previous &&
           zigzag &&
-          (!restDropper || Math.hypot(startU - previous.u, v - previous.v) <= maxLink)
-        ) {
-          // A link that follows the model to the next pass.
-          const from = previous;
-          const du = startU - from.u;
-          const dv = v - from.v;
-          const steps = Math.max(
-            1,
-            Math.ceil(Math.hypot(du, dv) / Math.min(cellWidth, cellHeight)),
-          );
-          const linkAt = (k: number) =>
-            [from.u + (du * k) / steps, from.v + (dv * k) / steps] as const;
-          const link = new Float64Array(steps + 1);
-          link[0] = from.z;
-          for (let k = 1; k < steps; k++) link[k] = dropper.dropPoint(...linkAt(k), floor);
-          link[steps] = pass[a] as number;
-          const linkBetween = (k: number, f: number, by?: number) =>
-            dropper.dropPoint(...linkAt(k + f), floor, by);
-          for (const [k, z] of sampleMoves(link, Math.hypot(du, dv) / steps, linkBetween)) {
-            // The first may climb straight up from where the tool is; the
-            // builder drops a move that goes nowhere.
-            builder.feed(at(...linkAt(k), z), tool.feedRate);
+          ((!restDropper && !within) || Math.hypot(startU - previous.u, v - previous.v) <= maxLink);
+        const link = near && previous && linkInside(within, [previous.u, previous.v], [startU, v]);
+        if (link && previous) {
+          let from = previous;
+          for (const [i, [toU, toV]] of link.entries()) {
+            const z =
+              i === link.length - 1 ? (pass[a] as number) : dropper.dropPoint(toU, toV, floor);
+            feedOnModel(builder, tool, setup, from, { u: toU, v: toV, z });
+            from = { u: toU, v: toV, z };
           }
         } else {
           builder.travel(start[0], start[1]);
           enter(start, entryAt(a));
         }
-        const passBetween = (i: number, f: number, by?: number) =>
-          dropper.dropPoint(u(a + i + f), v, floor, by);
-        for (const [i, z] of sampleMoves(pass.subarray(a, b + 1), cellWidth, passBetween)) {
-          builder.feed(at(u(a + i), v, z), tool.feedRate);
-        }
-        previous = { u: u(b), v, z: pass[b] as number };
       }
-      if (zigzag) reversed = !reversed;
+      const passBetween = (i: number, f: number, by?: number) =>
+        dropper.dropPoint(u(a + i + f), v, floor, by);
+      for (const [i, z] of sampleMoves(pass.subarray(a, b + 1), cellWidth, passBetween)) {
+        builder.feed(at(u(a + i), v, z), tool.feedRate);
+      }
+      previous = { u: u(b), v, z: pass[b] as number };
     }
-    yield FINISH_SETUP_SHARE + ((1 - FINISH_SETUP_SHARE) * (line + 1)) / count;
+    if (zigzag) reversed = !reversed;
+    yield FINISH_SETUP_SHARE + ((1 - FINISH_SETUP_SHARE) * (line + 1)) / rowsInOrder.length;
   }
+  edgeLaps(builder, tool, setup);
   builder.retract();
   return { moves: builder.moves, warnings };
+}
+
+/** The runs of a row of cells, between columns `first` and `last`, with the tool's centre inside `within`. */
+export function rowRuns(
+  within: CentreArea | null,
+  { cellWidth, cellHeight }: HeightmapGrid,
+  row: number,
+  first: number,
+  last: number,
+): RowRun[] {
+  if (first > last) return [];
+  const v = (row + 0.5) * cellHeight;
+  const u = (column: number) => (column + 0.5) * cellWidth;
+  return samplesInside(within, [u(first), v], [u(last), v], last - first + 1).map(([a, b]) => ({
+    row,
+    first: first + a,
+    last: first + b,
+  }));
+}
+
+/** The tip dropped onto the model at a point of the grid. */
+type Dropped = { u: number; v: number; z: number };
+
+/** Feeds straight from `from` to `to`, following the model, and stays at `to`. */
+function feedOnModel(
+  builder: ToolpathBuilder,
+  tool: Tool,
+  { grid, dropper, floor }: Pick<FinishSetup, "grid" | "dropper" | "floor">,
+  from: Dropped,
+  to: Dropped,
+) {
+  const du = to.u - from.u;
+  const dv = to.v - from.v;
+  const length = Math.hypot(du, dv);
+  const steps = Math.max(1, Math.ceil(length / Math.min(grid.cellWidth, grid.cellHeight)));
+  const at = (k: number) => [from.u + (du * k) / steps, from.v + (dv * k) / steps] as const;
+  const tips = new Float64Array(steps + 1);
+  tips[0] = from.z;
+  for (let k = 1; k < steps; k++) tips[k] = dropper.dropPoint(...at(k), floor);
+  tips[steps] = to.z;
+  const between = (k: number, f: number, by?: number) => dropper.dropPoint(...at(k + f), floor, by);
+  for (const [k, z] of sampleMoves(tips, length / steps, between)) {
+    // The first may climb straight up from where the tool is; the
+    // builder drops a move that goes nowhere.
+    builder.feed([...toStock(grid, ...at(k)), z], tool.feedRate);
+  }
+}
+
+/**
+ * Laps along the edges of the area a finishing operation is limited to
+ * (ADR-0099), the tool following the model: passes a step-over apart stop up
+ * to that short of an edge, and miss a part narrower than it. None without
+ * such an area. With rest machining, only where the tool meets more than
+ * `REST_MATERIAL` of the stock left.
+ */
+export function edgeLaps(
+  builder: ToolpathBuilder,
+  tool: Tool,
+  setup: Pick<FinishSetup, "grid" | "dropper" | "floor" | "restDropper" | "within">,
+) {
+  const { grid, dropper, floor, restDropper, within } = setup;
+  const step = Math.min(grid.cellWidth, grid.cellHeight);
+  const gap = Math.ceil(finishingDiameter(tool) / step);
+  for (const ring of within?.rings ?? []) {
+    let down = false;
+    for (const [i, a] of ring.entries()) {
+      const b = ring[(i + 1) % ring.length] as Point;
+      const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+      const dropped = (k: number): Dropped => {
+        const u = a[0] + ((b[0] - a[0]) * k) / steps;
+        const v = a[1] + ((b[1] - a[1]) * k) / steps;
+        return { u, v, z: dropper.dropPoint(u, v, floor) };
+      };
+      const left = (k: number) => {
+        const { u, v, z } = dropped(k);
+        return restDropper?.remaining(u, v, z) ?? true;
+      };
+      const runs = restDropper ? remainingRuns(left, steps + 1, gap) : [[0, steps] as const];
+      let end = -1;
+      for (const [first, last] of runs) {
+        const from = dropped(first);
+        if (!(down && first === 0)) {
+          const [x, y] = toStock(grid, from.u, from.v);
+          builder.travel(x, y);
+          builder.rapid([x, y, Math.max(builder.clearance, from.z)]);
+          builder.feed([x, y, from.z], tool.plungeRate);
+        }
+        feedOnModel(builder, tool, setup, from, dropped(last));
+        end = last;
+      }
+      down = end === steps;
+    }
+  }
 }
 
 /**

@@ -15,6 +15,7 @@ import {
   toolProblem,
 } from "@furrow/document";
 import { type Rect, shapesBounds } from "../geometry/bounds";
+import { intersection, offset, type Polygon } from "../geometry/clipper";
 import { boxRect, type PlacedModel, placedModelBox } from "../scene/model";
 import {
   drillTargets,
@@ -36,6 +37,7 @@ import type { ToolpathMessage } from "./messages";
 import type { ProfileOutline } from "./pocket/open-sides";
 import { pocketToolpath } from "./pocket/pocket";
 import { profileToolpath } from "./profile";
+import { NO_SHAPES_AREA_WARNING, shapesArea } from "./relief/area";
 import {
   type Cache,
   createCache,
@@ -44,6 +46,7 @@ import {
   RELIEF_TOLERANCE,
   type ReliefCache,
   type RestOptions,
+  reachesPastModel,
   roughingArea,
   runSteps,
 } from "./relief/finish";
@@ -202,9 +205,9 @@ export function toolpathInputs(
       // Only these depend on the stock, so resizing it recomputes nothing else.
       stock:
         rest ||
-        (operation.type === "relief_rough" && operation.params.boundary.type !== "model") ||
+        (operation.type === "relief_rough" && reachesPastModel(operation.params.boundary)) ||
         (operation.type === "relief_finish" &&
-          finishingBoundary(operation.params).type !== "model") ||
+          reachesPastModel(finishingBoundary(operation.params))) ||
         // Pin drills and placed holes (#429) are checked against the stock edges.
         (operation.type === "drill" &&
           (operation.params.pins || operation.params.points.length > 0)) ||
@@ -219,7 +222,7 @@ export function toolpathInputs(
       parting: sided && (bottom ? sided.partingDepth - doc.stock.thickness : -sided.partingDepth),
       flip,
       tabs: modelId === null ? null : bottom && twoSided ? tabs.bottom : tabs.top,
-      reachesOther: reachesOtherModel(doc, operation, flip, stock),
+      reachesOther: reachesOtherModel(doc, operation, targeted, flip, stock),
       loose: comesLoose(doc.stock, models.get(modelId ?? ""), bottom, strips),
       outlines: profileOutlines(operation, targeted, profiles, thickness),
       safeZ,
@@ -314,6 +317,7 @@ function profileOutlines(
 function reachesOtherModel(
   doc: ProjectDocument,
   operation: Operation,
+  targeted: Shape[],
   flip: Flip | null,
   stock: Rect,
 ): boolean {
@@ -326,16 +330,29 @@ function reachesOtherModel(
       ? finishingBoundary(operation.params)
       : operation.params.boundary;
   const radius = operation.tool.diameter / 2;
-  const covered = roughingArea(boundary, modelView(model, flip), stock, radius);
+  const view = modelView(model, flip);
+  // Shapes stay within the model's outline: only a model near it needs them.
+  const covered = roughingArea(
+    boundary.type === "shapes" ? { type: "model" } : boundary,
+    view,
+    stock,
+    radius,
+  );
   if (!covered) return false;
-  return doc.models.some((other) => {
-    if (other.id === modelId || other.hidden) return false;
-    const { min, max } = boxRect(modelView(other, flip).box);
-    return [0, 1].every(
-      (i) =>
-        (min[i] as number) < (covered.max[i] as number) + radius &&
-        (max[i] as number) > (covered.min[i] as number) - radius,
+  const near = doc.models.flatMap((other) => {
+    if (other.id === modelId || other.hidden) return [];
+    const rect = boxRect(modelView(other, flip).box);
+    const reached = ([0, 1] as const).every(
+      (i) => rect.min[i] < covered.max[i] + radius && rect.max[i] > covered.min[i] - radius,
     );
+    return reached ? [rect] : [];
+  });
+  if (boundary.type !== "shapes" || near.length === 0) return near.length > 0;
+  const { rings } = shapesArea(flip ? flipShapes(targeted, flip) : targeted, boxRect(view.box));
+  const swept = offset(rings, radius);
+  return near.some(({ min, max }) => {
+    const footprint: Polygon = [min, [max[0], min[1]], max, [min[0], max[1]]];
+    return intersection(swept, [footprint]).length > 0;
   });
 }
 
@@ -685,9 +702,10 @@ function* operationSteps(
   // E.g. a drill bit on a profile saved before the tool picker refused it.
   const problem = toolProblem(operation);
   if (problem) return { moves: [], warnings: [problem] };
+  // The drawing seen from below (ADR-0060), or the shapes bounding a 3D operation.
+  if (flip) shapes = flipShapes(shapes, flip);
   if (flip && operationModelId(operation) === null) {
-    // The drawing seen from below (ADR-0060); 3D operations flip their model.
-    shapes = flipShapes(shapes, flip);
+    // 3D operations flip their model instead.
     outlines = outlines.map((outline) => ({
       ...outline,
       shapes: flipShapes(outline.shapes, flip),
@@ -740,6 +758,16 @@ function* operationSteps(
         warnings.push({ code: "toolpath.stockBoundaryTwoSided" });
       }
       if (reachesOther) warnings.push({ code: "toolpath.reachesOtherModel" });
+      let rings: Polygon[] = [];
+      if (boundary.type === "shapes") {
+        const area = shapesArea(shapes, boxRect(modelView(model, flip, parting).box));
+        rings = area.rings;
+        warnings.push(...area.warnings);
+        // Before the operations ahead of a rest one are computed for nothing.
+        if (rings.length === 0) {
+          return { moves: [], warnings: [...warnings, NO_SHAPES_AREA_WARNING] };
+        }
+      }
       let rest: RestOptions | null = null;
       let share = 0;
       if (operation.params.rest) {
@@ -763,6 +791,7 @@ function* operationSteps(
           ? reliefFinishSteps(operation, model, positions, {
               ...options,
               stock,
+              rings,
               stockBottom,
               parting,
               flip,
@@ -774,6 +803,7 @@ function* operationSteps(
           : reliefRoughSteps(operation, model, positions, {
               ...options,
               stock,
+              rings,
               stockBottom,
               parting,
               flip,
