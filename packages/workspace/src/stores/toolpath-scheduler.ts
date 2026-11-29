@@ -11,6 +11,7 @@ import {
   type Message,
   machineSpinUpDelay,
   type ProjectDocument,
+  type Shape,
   type StockSide,
 } from "@furrow/document";
 import type { GcodeExport, ProgramReadReason, ProgramStep, ProgramWarning } from "@furrow/post";
@@ -523,13 +524,21 @@ function sameInput(a: ToolpathInput, b: ToolpathInput, nested = true): boolean {
     // A new disc every time, like the stock rectangle.
     JSON.stringify(a.touchOff) === JSON.stringify(b.touchOff) &&
     JSON.stringify(a.pins) === JSON.stringify(b.pins) &&
-    a.shapes.length === b.shapes.length &&
-    a.shapes.every((shape, i) => shape === b.shapes[i]) &&
+    sameShapes(a.shapes, b.shapes) &&
+    a.outlines.length === b.outlines.length &&
+    a.outlines.every(({ shapes, opens }, i) => {
+      const other = b.outlines[i];
+      return other && opens === other.opens && sameShapes(shapes, other.shapes);
+    }) &&
     // A rest operation's inputs hold those of the operations before it.
     a.before.length === b.before.length &&
     (!nested ||
       a.before.every((before, i) => sameInput(before, b.before[i] as ToolpathInput, false)))
   );
+}
+
+function sameShapes(a: readonly Shape[], b: readonly Shape[]): boolean {
+  return a.length === b.length && a.every((shape, i) => shape === b[i]);
 }
 
 /** cyrb53: a fast 53-bit string hash, enough to tell inputs apart. */

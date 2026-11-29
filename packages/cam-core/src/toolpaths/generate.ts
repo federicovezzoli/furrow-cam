@@ -7,13 +7,14 @@ import {
   type Operation,
   type OperationTarget,
   operationModelId,
+  type ProfileOperation,
   type ProjectDocument,
   type Shape,
   stockPins,
   type TouchOffDisc,
   toolProblem,
 } from "@furrow/document";
-import type { Rect } from "../geometry/bounds";
+import { type Rect, shapesBounds } from "../geometry/bounds";
 import { boxRect, type PlacedModel, placedModelBox } from "../scene/model";
 import {
   drillTargets,
@@ -32,6 +33,7 @@ import { drillToolpath } from "./drill";
 import { engraveCut, engraveToolpath } from "./engrave";
 import { type HoldingTabStrip, holdingTabStrips, holdingTabTop } from "./holding-tabs";
 import type { ToolpathMessage } from "./messages";
+import type { ProfileOutline } from "./pocket/open-sides";
 import { pocketToolpath } from "./pocket/pocket";
 import { profileToolpath } from "./profile";
 import {
@@ -99,6 +101,12 @@ export type ToolpathInput = {
    * `false` for every other operation.
    */
   loose: boolean;
+  /**
+   * For an inside pocket that clears past its open sides, the shapes near it
+   * that the enabled outside profiles on its side of the stock cut around
+   * (ADR-0098); empty for every other operation.
+   */
+  outlines: ProfileOutline[];
   /** Retract height above the stock top. */
   safeZ: number;
   /** Height above the stock top where rapids down stop and feeding starts. */
@@ -157,6 +165,7 @@ export function toolpathInputs(
     below: Math.max(0, doc.stock.thickness - pinDepth(doc.stock.thickness, lineUp)),
   };
   const enabled = doc.operations.filter((operation) => operation.enabled);
+  const profiles = outsideProfiles(enabled, shapes);
   const { twoSided, width, height, thickness, tabs: holding } = doc.stock;
   const size = { width, height, thickness };
   const strips = holding ? holdingTabStrips(size, doc.models, holding) : [];
@@ -212,6 +221,7 @@ export function toolpathInputs(
       tabs: modelId === null ? null : bottom && twoSided ? tabs.bottom : tabs.top,
       reachesOther: reachesOtherModel(doc, operation, flip, stock),
       loose: comesLoose(doc.stock, models.get(modelId ?? ""), bottom, strips),
+      outlines: profileOutlines(operation, targeted, profiles, thickness),
       safeZ,
       entryClearance,
       // Each side starts from uncut stock (ADR-0060).
@@ -230,6 +240,69 @@ export function toolpathInputs(
     return input;
   }
   return operations.map(inputOf);
+}
+
+/** An enabled outside profile, with the bounds of each shape it cuts around. */
+type OutsideProfile = {
+  operation: ProfileOperation;
+  shapes: { shape: Shape; bounds: Rect | null }[];
+};
+
+function outsideProfiles(
+  enabled: readonly Operation[],
+  shapes: ReadonlyMap<string, Shape>,
+): OutsideProfile[] {
+  return enabled.flatMap((operation) =>
+    operation.type === "profile" && operation.params.side === "outside" && !toolProblem(operation)
+      ? {
+          operation,
+          shapes: targetedShapes(shapes, operation.targets).map((shape) => ({
+            shape,
+            bounds: shapesBounds([shape]),
+          })),
+        }
+      : [],
+  );
+}
+
+/** Past how far a pocket grows its open sides, a shape doesn't matter to it: a millimetre to spare. */
+const OUTLINE_MARGIN = 1;
+
+/**
+ * What `profiles` on the side of `operation`, if it is an inside pocket of
+ * `targeted` that clears past its open sides, cut around. Only the shapes near it, so changing the others
+ * recomputes nothing: one whose bounds don't reach it covers none of it,
+ * whatever it nests in.
+ */
+function profileOutlines(
+  operation: Operation,
+  targeted: Shape[],
+  profiles: readonly OutsideProfile[],
+  thickness: number,
+): ProfileOutline[] {
+  if (operation.type !== "pocket") return [];
+  if (operation.params.side !== "inside" || !operation.params.pastOpenSides) return [];
+  const pocket = shapesBounds(targeted);
+  if (!pocket) return [];
+  const { tool, params, stockSide } = operation;
+  const margin = tool.diameter / 2 + params.allowance + OUTLINE_MARGIN;
+  const isNear = (bounds: Rect | null) =>
+    bounds !== null &&
+    ([0, 1] as const).every(
+      (i) => bounds.min[i] <= pocket.max[i] + margin && bounds.max[i] >= pocket.min[i] - margin,
+    );
+  // Below the stock there is nothing left to cut, however much deeper either goes.
+  const depth = Math.min(params.depth, thickness);
+  return profiles.flatMap((profile) => {
+    if (profile.operation.stockSide !== stockSide) return [];
+    const near = profile.shapes.filter(({ bounds }) => isNear(bounds));
+    if (near.length === 0) return [];
+    return {
+      shapes: near.map(({ shape }) => shape),
+      // A flag, not the depth, so most changes to it recompute nothing.
+      opens: profile.operation.params.depth >= depth - 1e-9,
+    };
+  });
 }
 
 /**
@@ -331,6 +404,7 @@ function ownKey({
   tabs,
   reachesOther,
   loose,
+  outlines,
   safeZ,
   entryClearance,
   touchOff,
@@ -349,6 +423,7 @@ function ownKey({
     tabs,
     reachesOther,
     loose,
+    outlines.map((outline) => [outline.opens, outline.shapes.map((shape) => shape.paths)]),
     safeZ,
     entryClearance,
     touchOff,
@@ -599,6 +674,7 @@ function* operationSteps(
     tabs,
     reachesOther,
     loose,
+    outlines,
     before,
     touchOff,
     ...options
@@ -612,13 +688,21 @@ function* operationSteps(
   if (flip && operationModelId(operation) === null) {
     // The drawing seen from below (ADR-0060); 3D operations flip their model.
     shapes = flipShapes(shapes, flip);
+    outlines = outlines.map((outline) => ({
+      ...outline,
+      shapes: flipShapes(outline.shapes, flip),
+    }));
     operation = flipOperation(operation, flip);
   }
   switch (operation.type) {
     case "profile":
       return checkTouchOff(operation, profileToolpath(operation, shapes, options), touchOff);
     case "pocket":
-      return checkTouchOff(operation, pocketToolpath(operation, shapes, options, stock), touchOff);
+      return checkTouchOff(
+        operation,
+        pocketToolpath(operation, shapes, options, stock, outlines),
+        touchOff,
+      );
     case "drill":
       if (operation.params.pins && shapes.length === 0) {
         return { moves: [], warnings: [{ code: "toolpath.noLocatingPins" }] };

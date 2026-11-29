@@ -968,6 +968,8 @@
     "pocketHint": "{hint}, na profundidade por passada da ferramenta.",
     "linearDirection": "As passadas lineares alternam o sentido; este vale para as voltas e a passada de acabamento.",
     "finishLap": "Uma volta nas paredes e ilhas na profundidade total.",
+    "pastOpenSides": "Limpar além dos lados abertos",
+    "pastOpenSidesHint": "Os lados sobre o contorno de um perfil exterior pelo menos tão profundo são ultrapassados pelo raio da ferramenta, para que não reste uma película entre os dois cortes. Isto também corta pontes de fixação ou grampos nesse local.",
     "drill": "Furação",
     "drillHint": "Furos nos pontos e círculos. A ferramenta mergulha nos pontos e nos círculos em que cabe com folga de até {tolerance}{bore, select, yes {, e usina círculos maiores em hélice no seu ângulo de mergulho.} other {; uma broca não consegue usinar círculos maiores.}}",
     "peck": "Pica-pau",

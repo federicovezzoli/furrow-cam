@@ -311,6 +311,7 @@ describe("vcarveToolpath", () => {
         tabs: null,
         reachesOther: false,
         loose: false,
+        outlines: [],
         before: [],
         touchOff: null,
         pins: null,

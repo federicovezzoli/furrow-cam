@@ -174,8 +174,14 @@ describe("the MCP server", () => {
     expect(added.operations.at(-1)).toMatchObject({
       id: added.id,
       type: "pocket",
-      params: { depth: 4 },
+      params: { depth: 4, pastOpenSides: true },
     });
+    const edited = await call("edit_operation", {
+      path,
+      operationId: added.id,
+      settings: { pastOpenSides: false },
+    });
+    expect(edited.operations.at(-1)).toMatchObject({ params: { pastOpenSides: false } });
     await call("edit_operation", { path, operationId: added.id, enabled: false });
     await call("move_operation", { path, operationId: added.id, index: 0 });
     const removed = await call("remove_operation", { path, operationId: OPERATION_ID });

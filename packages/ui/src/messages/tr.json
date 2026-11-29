@@ -968,6 +968,8 @@
     "pocketHint": "{hint}, takımın paso derinliğinde.",
     "linearDirection": "Doğrusal pasolar yön değiştirir; bu ayar turlara ve son pasoya uygulanır.",
     "finishLap": "Duvarlarda ve adalarda tam derinlikte bir tur.",
+    "pastOpenSides": "Açık kenarların ötesini temizle",
+    "pastOpenSidesHint": "En az cep kadar derin bir dış profilin dış hattındaki kenarlar takım yarıçapı kadar aşılır, böylece iki kesim arasında ince bir tabaka kalmaz. Oradaki tutucu köprüler veya bağlama elemanları da kesilir.",
     "drill": "Delme",
     "drillHint": "Noktalarda ve çemberlerde delikler. Takım, noktalara ve {tolerance} içinde sığdığı çemberlere dalar{bore, select, yes {; daha büyük çemberleri de dalma açısında helisel olarak genişletir.} other {; matkap ucu daha büyük çemberleri genişletemez.}}",
     "peck": "Gagalama",

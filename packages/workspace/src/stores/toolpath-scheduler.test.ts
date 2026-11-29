@@ -2,6 +2,7 @@ import { generateToolpath, type ToolpathInput, toolpathLines } from "@furrow/cam
 import {
   createProjectDocument,
   type Machine,
+  type Operation,
   type ProjectDocument,
   type Tool,
 } from "@furrow/document";
@@ -227,6 +228,55 @@ describe("scheduleToolpaths", () => {
     deepen(documents, 6);
     expect(requests).toHaveLength(2);
     expect(requests[1]?.inputHash).not.toBe(requests[0]?.inputHash);
+  });
+
+  it("recomputes a pocket when a profile opens its sides or no longer does (#672)", () => {
+    const document = documentWithProfile();
+    const [profile] = document.operations;
+    if (profile?.type !== "profile") throw new Error("no profile");
+    const pocket: Operation = {
+      ...profile,
+      id: "5d3c2b1a-0f9e-4d8c-8b7a-6f5e4d3c2b1a",
+      type: "pocket",
+      params: {
+        side: "inside",
+        pastOpenSides: true,
+        strategy: { type: "offset" },
+        direction: "climb",
+        stepOver: 40,
+        depth: 2,
+        allowance: 0,
+        finishPass: false,
+        ramp: false,
+      },
+    };
+    const { documents, requests, schedule } = setup({
+      ...document,
+      operations: [profile, pocket],
+    });
+    const answer = () => {
+      for (const request of requests) schedule.receive({ ...request, ...compute(request.input) });
+    };
+    const pocketed = () => requests.filter(({ operationId }) => operationId === pocket.id);
+    expect(pocketed()[0]?.input.outlines.map(({ opens }) => opens)).toEqual([true]);
+    answer();
+    deepen(documents, 4);
+    expect(pocketed()).toHaveLength(1);
+    answer();
+    deepen(documents, 1);
+    expect(pocketed()).toHaveLength(2);
+    answer();
+    documents.getState().change("Move", (draft) => {
+      const path = draft.geometry[0]?.paths[0];
+      if (path) path.start = [path.start[0] - 1, path.start[1]];
+    });
+    expect(pocketed()).toHaveLength(3);
+    answer();
+    documents.getState().change("Disable", (draft) => {
+      if (draft.operations[0]) draft.operations[0].enabled = false;
+    });
+    expect(pocketed()).toHaveLength(4);
+    expect(pocketed()[3]?.input.outlines).toEqual([]);
   });
 
   it("recomputes when the touch-off pad changes (#147)", () => {

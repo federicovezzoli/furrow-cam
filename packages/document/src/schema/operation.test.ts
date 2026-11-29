@@ -110,6 +110,7 @@ describe("ProfileParams", () => {
 describe("PocketParams", () => {
   const pocket: PocketParams = {
     side: "inside",
+    pastOpenSides: false,
     strategy: { type: "offset" },
     direction: "climb",
     stepOver: 40,

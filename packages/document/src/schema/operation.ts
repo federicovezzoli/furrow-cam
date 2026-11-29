@@ -217,6 +217,11 @@ export const PocketParams = z
      * edge, or inside them with the tool centre reaching the paths.
      */
     side: ProfileSide,
+    /**
+     * Clear past the sides on an outside profile's outline by the tool radius
+     * (ADR-0098). Only for side `inside`.
+     */
+    pastOpenSides: z.boolean(),
     strategy: PocketStrategy,
     direction: MillingDirection,
     stepOver: StepOver,

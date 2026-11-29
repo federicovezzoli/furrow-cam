@@ -184,6 +184,7 @@ export function pocketOperation(
     tool: { ...pocketTool, ...toolOverrides },
     params: {
       side: "inside",
+      pastOpenSides: true,
       strategy: { type: "offset" },
       direction: "climb",
       stepOver: 40,

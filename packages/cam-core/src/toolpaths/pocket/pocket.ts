@@ -22,6 +22,7 @@ import {
   reach,
 } from "./cut";
 import { cutLinear, linearPlan } from "./linear";
+import { alongWalls, isLap, type OpenedArea, openSides, type ProfileOutline } from "./open-sides";
 import { cutPeel, peelArea, peelPlans } from "./peel";
 
 export type PocketOptions = {
@@ -51,6 +52,11 @@ type Region = { pieces: Piece[]; container: Piece; finishing: Piece | null };
  *     paths' walls only. Without a stock, nothing is cut.
  *   - `on`: the area grown by the tool radius, the tool centre reaching the
  *     paths.
+ * - Inside, a side on the outline of one of `outlines` that opens it is
+ *   cleared past by the tool radius, never into the part (ADR-0098). No
+ *   finish lap runs along it, but where a part nearer than the allowance
+ *   keeps clearing short of it. Peeling from the island clears the paths as
+ *   drawn when growing leaves fewer pockets with exactly one.
  * - Clearing stops `allowance` plus the tool radius from the walls and
  *   islands, with the params' strategy:
  *   - `offset`: rings there, then every step-over further in, cut from the
@@ -83,6 +89,7 @@ export function pocketToolpath(
   shapes: Shape[],
   options: PocketOptions,
   stock: Rect | null = null,
+  outlines: readonly ProfileOutline[] = [],
 ): Toolpath {
   const { tool, params } = operation;
   const tolerance = options.tolerance ?? DEFAULT_CHORD_TOLERANCE;
@@ -103,13 +110,15 @@ export function pocketToolpath(
     warnings.push({ code: "toolpath.skippedOpenPocket", values: { count: open } });
   }
   if (params.depth > tool.fluteLength) warnings.push({ code: "toolpath.depthExceedsFlutes" });
-  const toolpath = clearPocket(tool, params, sideArea(tool, params, closed, stock, tolerance), {
+  const { area, walls } = sideArea(tool, params, closed, stock, outlines, tolerance);
+  const toolpath = clearPocket(tool, params, area, {
     ...options,
     stock: params.side === "outside" ? stock : null,
+    walls,
   });
   if (params.side === "inside" && !toolpath.warnings.some(isTooSmall)) {
     const count = narrowAreas(
-      closed,
+      area,
       tool.diameter / 2 + (params.finishPass ? 0 : params.allowance),
       tolerance,
     );
@@ -159,19 +168,35 @@ function crossesRect(a: Point, b: Point, rect: Rect): boolean {
   return t0 < t1;
 }
 
-/** The rings of the area a pocket on `params.side` of the rings `closed` clears. */
+/** The rings of the area a pocket on `params.side` of the rings `closed` clears, and its walls. */
 function sideArea(
   tool: Tool,
   params: PocketParams,
   closed: Polygon[],
   stock: Rect | null,
+  outlines: readonly ProfileOutline[],
   tolerance: number,
-): Polygon[] {
+): OpenedArea {
   const radius = tool.diameter / 2;
   const options = { fillRule: "evenOdd", arcTolerance: tolerance } as const;
-  if (params.side === "on") return offset(closed, radius, options);
-  if (params.side === "inside") return closed;
-  if (!stock || closed.length === 0) return [];
+  if (params.side === "on") return { area: offset(closed, radius, options), walls: null };
+  if (params.side === "inside") {
+    const { strategy } = params;
+    // Peeling from the island needs it, even when it's a hole the profile cuts out.
+    const keepIslands = strategy.type === "peel" && strategy.start === "inside";
+    const opened = openSides(
+      closed,
+      outlines,
+      { radius, allowance: params.allowance },
+      tolerance,
+      keepIslands,
+    );
+    // Pockets that grew into one have an island too many to peel from: cleared as drawn instead.
+    const peelable = (rings: Polygon[]) => nest(peelArea(rings, "inside").area).length;
+    const merged = keepIslands && peelable(opened.area) < peelable(closed);
+    return merged ? { area: closed, walls: null } : opened;
+  }
+  if (!stock || closed.length === 0) return { area: [], walls: null };
   // Grown so clearing, which stops this far from every edge, reaches the stock edge.
   const grow = radius + params.allowance;
   const [x0, y0] = [stock.min[0] - grow, stock.min[1] - grow];
@@ -182,7 +207,7 @@ function sideArea(
     [x1, y1],
     [x0, y1],
   ];
-  return difference([outline], closed, "evenOdd");
+  return { area: difference([outline], closed, "evenOdd"), walls: null };
 }
 
 /**
@@ -196,11 +221,20 @@ export function clearPocket(
   options: PocketOptions & {
     /** Finish laps wholly off this stock are left out: an outside pocket's edge. */
     stock?: Rect | null;
+    /** Finish laps only follow these walls, all of them when `null` (see `openSides`). */
+    walls?: Polygon[] | null;
   },
 ): Toolpath {
   const tolerance = options.tolerance ?? DEFAULT_CHORD_TOLERANCE;
   const { regions, drawn, area, warnings } = planPocket(tool, params, closed, tolerance);
-  const { stock } = options;
+  const { stock, walls } = options;
+  if (walls && params.finishPass) {
+    const stretches = alongWalls(walls, tool.diameter / 2, tolerance);
+    for (const region of regions) {
+      const { finishing } = region;
+      if (finishing) region.finishing = { ...finishing, rings: stretches(finishing.rings) };
+    }
+  }
   if (stock) {
     // No edge crossing the stock: a lap around a grown stock edge, in the air.
     const onStock = ({ loop }: Ring) =>
@@ -464,12 +498,13 @@ function innermostRings(piece: Piece): Ring[] {
 
 /**
  * The finish laps of `piece`'s rings at `depth`, once everything inside it is
- * cleared, each from its point nearest to the tool.
+ * cleared, each from its point nearest to the tool, or a stretch of one from
+ * its start.
  */
 function finishPiece(cut: Cut, piece: Piece, depth: number) {
   for (const ring of nearestFirst(cut, piece.rings, (ring) => [ring.loop])) {
     const here = cut.builder.position;
-    const at = here ? projectOnLoop(ring.loop, [here[0], here[1]]).at : 0;
+    const at = here && isLap(ring) ? projectOnLoop(ring.loop, [here[0], here[1]]).at : 0;
     // Across the floor; only the allowance is left anywhere in `piece`.
     reach(cut, ring.track.pointAt(at), piece, depth);
     feedTrack(cut, ring.track, at, ring.track.length, () => depth);

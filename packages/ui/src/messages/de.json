@@ -968,6 +968,8 @@
     "pocketHint": "{hint}, mit der Zustellung des Werkzeugs.",
     "linearDirection": "Lineare Bahnen wechseln die Richtung; diese gilt für die Runden und den Schlichtdurchgang.",
     "finishLap": "Eine Runde um Wände und Inseln auf voller Tiefe.",
+    "pastOpenSides": "Über offene Seiten hinaus ausräumen",
+    "pastOpenSidesHint": "Seiten auf dem Umriss eines mindestens ebenso tiefen Außenprofils werden um den Werkzeugradius überfahren, damit zwischen den beiden Schnitten keine dünne Wand stehen bleibt. Dabei werden auch Haltestege oder Spannmittel an dieser Stelle angeschnitten.",
     "drill": "Bohren",
     "drillHint": "Löcher an Punkten und Kreisen. Das Werkzeug taucht in Punkte und in Kreise ein, in die es auf {tolerance} genau passt{bore, select, yes {, und bohrt größere Kreise helikal mit seinem Eintauchwinkel auf.} other {; ein Bohrer kann keine größeren Kreise aufbohren.}}",
     "peck": "Spanbrechen",
