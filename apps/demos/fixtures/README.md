@@ -8,3 +8,4 @@ The sample files the demo videos start from (PRD-0013 D3). Each must be ours to 
 | `tavola3.step` | A windsurf board modelled by Federico Vezzoli, exported from Autodesk software as STEP. | CC0 |
 | `mountain-160x160.stl` | A terrain model exported from [Maps3D](https://maps3d.io) (9.8 × 9.7 km), resized to 160 × 160 mm by Federico Vezzoli. | Imagery by [Satlas, Allen Institute for AI](https://satlas.allen.ai/); attribution required |
 | `sign.svg` | A 160 × 100 mm sign with a 10 mm frame: two rounded rectangles drawn for the pattern demo. | CC0 |
+| `tray.stl` | A 140 × 100 × 18 mm tray with a wavy rim, 16 mm wide, around a flat floor 10 mm deep: modelled for the shapes demo. | CC0 |
