@@ -1,5 +1,11 @@
 # @furrow/post
 
+## 0.17.3
+
+### Patch Changes
+
+- Updated dependencies: @furrow/document@0.32.0, @furrow/cam-core@0.30.0
+
 ## 0.17.2
 
 ### Patch Changes
