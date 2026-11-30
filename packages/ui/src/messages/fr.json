@@ -916,7 +916,7 @@
     "boundaryShapesTip": "Pour n'usiner qu'une partie du modèle, sélectionnez des formes fermées autour d'elle, puis choisissez « {option} ».",
     "finishBoundaryWaterline": "Les contours à Z constant suivent les parois du modèle et restent sur son contour : la marge et tout le brut ne s'appliquent qu'aux passes parallèles et en spirale, ou si « Finir les zones peu inclinées » est activé.",
     "fillShallow": "Finir les zones peu inclinées",
-    "fillShallowHint": "Après les contours, ajoute des passes en zigzag le long de X, espacées du pas latéral, là où, sur les pentes douces et les zones plates, les contours seraient plus écartés.",
+    "fillShallowHint": "Après les contours, ajoute des passes en zigzag le long de X, à la distance définie par « Recouvrement », là où, sur les pentes douces et les zones plates, les contours seraient plus écartés.",
     "noFillShallowHint": "Les zones plates entre les contours ne sont pas coupées, et les pentes douces peuvent aussi rester non coupées.",
     "finishing": {
       "parallel": "Parallèle",
