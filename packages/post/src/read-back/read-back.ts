@@ -97,17 +97,21 @@ export const PROBES = new Set([38.2, 38.3, 38.4, 38.5]);
 
 /**
  * A controller's own command on line `text`, e.g. FluidNC's `$HZ` or
- * `$LocalFS/Run=probe.nc`, and the axes it loses: homing loses the axes it
- * homes, all of them if it names none; anything else, such as a macro, may
- * move the machine anywhere. `null` if the line isn't one.
+ * `$LocalFS/Run=probe.nc`, whether it homes, and the axes it loses: homing
+ * loses the axes it homes, all of them if it names none; anything else, such
+ * as a macro, may move the machine anywhere. `null` if the line isn't one.
  */
 export function controllerCommand(
   text: string,
-): { word: string; loses: (axis: number) => boolean } | null {
+): { word: string; homes: boolean; loses: (axis: number) => boolean } | null {
   const word = /^\s*(\$\S*)/.exec(text)?.[1];
   if (word === undefined) return null;
   const homed = /^\$H([XYZ]*)$/i.exec(word)?.[1]?.toUpperCase();
-  return { word, loses: (axis) => !homed || homed.includes("XYZ"[axis] as string) };
+  return {
+    word,
+    homes: homed !== undefined,
+    loses: (axis) => !homed || homed.includes("XYZ"[axis] as string),
+  };
 }
 
 /** `position` with the axes `lost` says unknown. */

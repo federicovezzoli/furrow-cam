@@ -30,7 +30,8 @@ export type ProgramWarning = {
    * are unknown until the program sets them again, and a move meanwhile, not
    * known to end above the stock, was skipped or taken to come straight down
    * into it. Finding the position again above the stock, such as by a retract
-   * after probing, or a rise and then an XY rapid, isn't worth a warning.
+   * after probing, or a rise and then an XY rapid, isn't worth a warning, nor
+   * is an XY rapid straight after homing Z, taken to end clear of the stock.
    */
   code: "unsupported" | "unknownPosition";
   /** The word as read, e.g. `G53` or `A10`. */
@@ -127,6 +128,12 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
   let position: Vec3 = [Number.NaN, Number.NaN, Number.NaN];
   /** What lost the position since it was last known: warned of only if it matters. */
   let losses: ProgramWarning[] = [];
+  /**
+   * Z is unknown, but only because it was homed. Homing is taken to go up,
+   * clear of the stock, as on most routers; on a machine that homes Z towards
+   * the bed, an XY rapid straight after it isn't warned of.
+   */
+  let homedZ = false;
   let motion: 0 | 1 | 2 | 3 | null = null;
   let relative = false;
   let scale = 1;
@@ -139,6 +146,7 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
     if (command) {
       losses.push({ line: number, code: "unknownPosition", word: command.word });
       position = forget(position, command.loses);
+      if (command.loses(2)) homedZ = command.homes;
       continue;
     }
     const line = readLine(text, number);
@@ -201,6 +209,8 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
       }
     }
 
+    // A Z move, probe or offset, or a lost position: Z is no longer where homing left it.
+    if (lost || named(2)) homedZ = false;
     if (lost) {
       position = [Number.NaN, Number.NaN, Number.NaN];
       continue;
@@ -249,6 +259,8 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
       // A feed from where the tool isn't known can't be followed into the stock;
       // above it, e.g. a retract after probing, it cuts nothing.
       if (motion !== 0 && !(above && known(to))) throw new ProgramReadError(number, "unknownStart");
+      // Not drawn, but clear of the stock: later moves decide whether the losses mattered.
+      if (homedZ) continue;
       // Skipped, or taken to come straight down into the stock: what lost the position mattered.
       if (!above) warnings.push(...losses);
       // A rise before X and Y are known doesn't settle it: the move that finds them may go down.
