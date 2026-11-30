@@ -363,7 +363,7 @@ export function ObjectsPane() {
             }}
             onClick={(event) => select(row, event.shiftKey || event.ctrlKey || event.metaKey)}
             className={cn(
-              "flex min-w-0 cursor-default items-center gap-1 rounded-md py-0.5 pr-1 outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              "flex min-w-0 cursor-default select-none items-center gap-1 rounded-md py-0.5 pr-1 outline-none focus-visible:ring-1 focus-visible:ring-ring",
               selected === "all"
                 ? "bg-accent text-accent-foreground"
                 : selected === "some"
