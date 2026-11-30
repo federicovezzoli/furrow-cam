@@ -914,7 +914,10 @@
       "shapes": "Cubre solo el área del modelo que encierran las formas cerradas, sin los huecos de su interior. El centro de la herramienta llega a los bordes del área, así que corta más allá de ellos hasta su radio, pero nunca dentro del modelo."
     },
     "boundaryShapesTip": "Para mecanizar solo una parte del modelo, selecciona formas cerradas a su alrededor y elige «{option}».",
-    "finishBoundaryWaterline": "Los contornos de nivel siguen las paredes del modelo y se quedan en su contorno: el margen y todo el material solo se aplican a las pasadas paralelas y en espiral.",
+    "finishBoundaryWaterline": "Los contornos de nivel siguen las paredes del modelo y se quedan en su contorno: el margen y todo el material solo se aplican a las pasadas paralelas y en espiral, o con «Acabar zonas poco inclinadas» activado.",
+    "fillShallow": "Acabar zonas poco inclinadas",
+    "fillShallowHint": "Después de los contornos, añade pasadas en zigzag a lo largo de X, separadas un paso lateral, donde en las pendientes suaves y las zonas planas los contornos quedarían más separados.",
+    "noFillShallowHint": "Las zonas planas entre contornos no se cortan, y las pendientes suaves también pueden quedar sin cortar.",
     "finishing": {
       "parallel": "Paralelo",
       "waterline": "Nivel Z",
@@ -922,7 +925,7 @@
     },
     "finishingHints": {
       "parallel": "Pasadas rectas en ángulo. Mejor en pendientes suaves; las caras empinadas a lo largo de las pasadas quedan bastas.",
-      "waterline": "Contornos a altura constante, separados una profundidad de pasada, así que las caras empinadas reciben tantas pasadas como pocas reciben las planas. Las zonas planas entre contornos no se cortan.",
+      "waterline": "Contornos a altura constante, separados una profundidad de pasada, así que las caras empinadas reciben tantas pasadas como pocas reciben las planas.",
       "spiral": "Un corte continuo en espiral sobre el contorno del modelo, sin retracciones."
     },
     "spiralStarts": {

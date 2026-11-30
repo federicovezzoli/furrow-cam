@@ -914,7 +914,10 @@
       "shapes": "Yalnızca kapalı şekillerin modelde çevrelediği alanı kapsar, içlerindeki delikler hariç. Takımın merkezi alanın kenarlarına ulaşır; takım bu yüzden kenarların yarıçapı kadar ötesini de keser, ama asla modelin içine girmez."
     },
     "boundaryShapesTip": "Modelin yalnızca bir bölümünü işlemek için etrafındaki kapalı şekilleri seçin, ardından “{option}” seçeneğini belirleyin.",
-    "finishBoundaryWaterline": "Su hattı konturları modelin duvarlarını izler ve dış hattında kalır: kenar payı ve tüm ham malzeme yalnızca paralel ve spiral pasolar için geçerlidir.",
+    "finishBoundaryWaterline": "Su hattı konturları modelin duvarlarını izler ve dış hattında kalır: kenar payı ve tüm ham malzeme yalnızca paralel ve spiral pasolar için ya da “Az eğimli alanları bitir” açıkken geçerlidir.",
+    "fillShallow": "Az eğimli alanları bitir",
+    "fillShallowHint": "Konturlardan sonra, hafif eğimlerde ve düz alanlarda konturların arasının yanal adımdan fazla açılacağı yerlere, X boyunca bir yanal adım aralıklı zikzak pasolar ekler.",
+    "noFillShallowHint": "Konturlar arasındaki düz alanlar kesilmez; hafif eğimler de kesilmeden kalabilir.",
     "finishing": {
       "parallel": "Paralel",
       "waterline": "Su hattı",
@@ -922,7 +925,7 @@
     },
     "finishingHints": {
       "parallel": "Açılı düz pasolar. Hafif eğimlerde en iyisidir; pasolar boyunca uzanan dik yüzeyler pürüzlü çıkar.",
-      "waterline": "Aralarında bir paso derinliği olan sabit yükseklikte konturlar; böylece dik yüzeyler çok, düz yüzeyler az paso alır. Konturlar arasındaki düz alanlar kesilmez.",
+      "waterline": "Aralarında bir paso derinliği olan sabit yükseklikte konturlar; böylece dik yüzeyler çok, düz yüzeyler az paso alır.",
       "spiral": "Modelin dış hattı üzerinde spiral çizen, geri çekilmesiz tek bir kesintisiz kesim."
     },
     "spiralStarts": {

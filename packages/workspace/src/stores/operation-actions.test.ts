@@ -705,7 +705,9 @@ describe("addReliefFinishOperation", () => {
       }),
     ).toEqual({ ok: true });
     expect(
-      updateReliefFinishParams(store, id, { strategy: { type: "waterline", stepDown: 0 } }),
+      updateReliefFinishParams(store, id, {
+        strategy: { type: "waterline", stepDown: 0, fillShallow: true },
+      }),
     ).toMatchObject({ ok: false });
     expect(updateReliefFinishParams(store, id, { stepOver: 0 })).toMatchObject({ ok: false });
     expect(updateReliefFinishParams(store, id, { stockToLeave: -1 })).toMatchObject({ ok: false });

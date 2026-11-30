@@ -914,7 +914,10 @@
       "shapes": "Beslaat alleen het gebied van het model binnen de gesloten vormen, zonder de gaten erin. Het midden van het gereedschap bereikt de randen van het gebied en freest dus tot zijn straal daarbuiten, maar nooit in het model."
     },
     "boundaryShapesTip": "Wil je maar een deel van het model bewerken, selecteer dan gesloten vormen eromheen en kies “{option}”.",
-    "finishBoundaryWaterline": "Waterlijncontouren volgen de wanden van het model en blijven op de omtrek: de marge en het hele materiaal gelden alleen voor parallelle en spiraalbanen.",
+    "finishBoundaryWaterline": "Waterlijncontouren volgen de wanden van het model en blijven op de omtrek: de marge en het hele materiaal gelden alleen voor parallelle en spiraalbanen, of als ‘Flauw hellende delen nabewerken’ aanstaat.",
+    "fillShallow": "Flauw hellende delen nabewerken",
+    "fillShallowHint": "Voegt na de contouren zigzagbanen langs X toe, één zijdelingse stap uit elkaar, waar de contouren op flauwe hellingen en vlakke delen verder uit elkaar zouden liggen.",
+    "noFillShallowHint": "Vlakke delen tussen de contouren worden niet gefreesd, en ook flauwe hellingen kunnen ongefreesd blijven.",
     "finishing": {
       "parallel": "Parallel",
       "waterline": "Waterlijn",
@@ -922,7 +925,7 @@
     },
     "finishingHints": {
       "parallel": "Rechte banen onder een hoek. Het best op flauwe hellingen; steile vlakken langs de banen worden ruw.",
-      "waterline": "Contouren op constante hoogte, één snedediepte uit elkaar, dus steile vlakken krijgen evenveel banen als vlakke er weinig krijgen. Vlakke delen tussen de contouren worden niet gefreesd.",
+      "waterline": "Contouren op constante hoogte, één snedediepte uit elkaar, dus steile vlakken krijgen evenveel banen als vlakke er weinig krijgen.",
       "spiral": "Eén doorlopende snede die spiraalsgewijs over de omtrek van het model loopt, zonder terugtrekken."
     },
     "spiralStarts": {
