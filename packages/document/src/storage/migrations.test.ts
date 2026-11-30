@@ -470,6 +470,31 @@ describe("migrations", () => {
     expect(parseProjectDocument({ ...current, schemaVersion: 46 })).toEqual(current);
   });
 
+  it("doesn't fill the shallow areas of v47 waterline operations", () => {
+    const finish = (strategy: object) => ({
+      ...reliefFinish,
+      params: { ...reliefFinish.params, strategy },
+    });
+    const spiral = {
+      ...finish({ type: "spiral", start: "outside" }),
+      id: "00000000-0000-4000-8000-000000000001",
+    };
+    const current = { ...fullDocument(), models: [model] };
+    const v47 = {
+      ...current,
+      schemaVersion: 47,
+      operations: [finish({ type: "waterline", stepDown: 0.5 }), spiral, reliefRough],
+    };
+    expect(parseProjectDocument(v47)).toEqual({
+      ...current,
+      operations: [
+        finish({ type: "waterline", stepDown: 0.5, fillShallow: false }),
+        spiral,
+        reliefRough,
+      ],
+    });
+  });
+
   it("starts v38 V-carves at the stock top", () => {
     const current = fullDocument();
     const [profile] = current.operations;
