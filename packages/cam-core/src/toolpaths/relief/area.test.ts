@@ -19,15 +19,17 @@ import {
   reliefFinish,
   reliefRough,
 } from "@furrow/document/fixtures";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { polygonPath } from "../../geometry/path";
 import { modelFlatFaces } from "../../scene/flat-faces";
 import { flipPoint2 } from "../../scene/sides";
 import type { Vec3 } from "../../scene/stock";
 import { generateToolpath, toolpathInputs, toolpathKey } from "../generate";
 import { expectFeedsAboveModel, expectNoLinkThroughStock, placed, rect } from "../link-test-utils";
-import type { Toolpath } from "../toolpath";
+import { type Toolpath, ToolpathBuilder } from "../toolpath";
 import { CentreArea, chainRuns, linkInside, samplesInside, shapesArea } from "./area";
+import { edgeLaps } from "./finish";
+import { clipLine } from "./waterline";
 
 const SIZE = 30;
 const DEPTH = 10;
@@ -444,11 +446,135 @@ describe("3D operations within shapes (#699)", () => {
       bounds: { min: [0, 0, 0], max: [6, 6, 5] },
       placement: { ...BOX.placement, depth: 5, position: [12, 12] },
     };
-    const warns = (rings: Point[][]) =>
-      toolpathInputs(project([rough({ type: "offset" })], [shapeOf(rings)], [BOX, other]))[0]
-        ?.reachesOther;
-    expect(warns(AREAS.ring as Point[][])).toBe(false);
-    expect(warns([square(0, 0, 11, 30)])).toBe(true);
+    const at = (rings: Point[][], models: Model[]) =>
+      project([rough({ type: "offset" })], [shapeOf(rings)], models);
+    const warnings = (rings: Point[][]) => cut(at(rings, [BOX, other]), flatMesh).warnings;
+    const reaches = { code: "toolpath.reachesOtherModel" };
+    expect(warnings(AREAS.ring as Point[][])).not.toContainEqual(reaches);
+    expect(warnings([square(0, 0, 11, 30)])).toContainEqual(reaches);
+
+    // A model too far away for any area recomputes nothing.
+    const key = (x: number) => {
+      const far = { ...other, placement: { ...other.placement, position: [x, 0] as Point } };
+      return toolpathInputs(at(AREAS.ring as Point[][], [BOX, far])).map(toolpathKey);
+    };
+    expect(key(60)).toEqual(key(50));
+  });
+
+  describe("with Ramp on", () => {
+    const circle = (x: number, y: number, r: number): Point[] =>
+      Array.from({ length: 48 }, (_, i) => {
+        const angle = (2 * Math.PI * i) / 48;
+        return [x + r * Math.cos(angle), y + r * Math.sin(angle)];
+      });
+    const RAMPED: Record<string, Point[][]> = {
+      circles: [circle(7, 7, 5), circle(22, 22, 5)],
+      "0.4 mm ring": [circle(15, 15, 10), circle(15, 15, 9.6)],
+    };
+    const ramped = { ...rougher, plungeAngle: 5 };
+    /** Feeds that go straight down into stock: everything above a level is cut before it. */
+    const plunges = ({ moves }: Toolpath) =>
+      moves.filter(({ kind, to }, i) => {
+        const from = moves[i - 1]?.to;
+        if (!from || kind !== "feed" || from[2] > 1e-6 || from[2] - to[2] < 0.01) return false;
+        return Math.hypot(to[0] - from[0], to[1] - from[1]) < 1e-6;
+      });
+
+    for (const [name, rings] of Object.entries(RAMPED)) {
+      it.each([0, 45] as const)(
+        `linear roughing never plunges in the ${name}, at %i degrees`,
+        (angle) => {
+          const operation = rough({ type: "linear", angle }, { ramp: true });
+          const toolpath = cut(
+            project([{ ...operation, tool: ramped }], [shapeOf(rings)]),
+            flatMesh,
+          );
+          expect(feeds(toolpath).length).toBeGreaterThan(0);
+          expect(plunges(toolpath)).toEqual([]);
+          expect(strays(toolpath, rings)).toBeLessThan(TOLERANCE);
+          expectNoLinkThroughStock(toolpath, ramped, SIZE, SIZE);
+        },
+      );
+    }
+
+    it("never cuts into the model from where it ramps", () => {
+      const rings = RAMPED["0.4 mm ring"] as Point[][];
+      const operation = rough({ type: "linear", angle: 45 }, { ramp: true });
+      const toolpath = cut(project([{ ...operation, tool: ramped }], [shapeOf(rings)]), boxMesh);
+      expect(feeds(toolpath).length).toBeGreaterThan(0);
+      expectFeedsAboveModel(toolpath, ramped, BOX, boxMesh, 0.03);
+    });
+  });
+
+  // Down along X, from the stock top to the model's bottom.
+  const slopeMesh = new Float32Array([
+    ...[0, 0, 0, SIZE, 0, -DEPTH, SIZE, SIZE, -DEPTH],
+    ...[0, 0, 0, SIZE, SIZE, -DEPTH, 0, SIZE, 0],
+  ]);
+
+  it.each<[string, Operation]>([
+    ["parallel", finish({ type: "parallel", angle: 0, direction: "zigzag" })],
+    ["parallel at 30 degrees", finish({ type: "parallel", angle: 30, direction: "zigzag" })],
+    ["spiral", finish({ type: "spiral", start: "outside" })],
+    ["linear", rough({ type: "linear", angle: 0 })],
+    ["linear at 45 degrees", rough({ type: "linear", angle: 45 })],
+  ])("%s follows the model below the parting plane on all its edges", (_, operation) => {
+    const document = project([operation], [shapeOf([square(0, 0, SIZE, SIZE)])]);
+    document.stock.twoSided = { flipAxis: "x", partingDepth: 5, lineUp: null } as never;
+    const points = cutPoints(cut(document, slopeMesh));
+    const on: Record<string, (x: number, y: number) => boolean> = {
+      "the highest X": (x, y) => x > SIZE - 1e-3 && y > 2 && y < SIZE - 2,
+      "the highest Y": (x, y) => y > SIZE - 1e-3 && x > 25 && x < 28,
+      "the lowest Y": (x, y) => y < 1e-3 && x > 25 && x < 28,
+    };
+    for (const [edge, isOn] of Object.entries(on)) {
+      // The lowest along each millimetre: roughing cuts its upper levels there too.
+      const lowest = new Map<string, number>();
+      for (const [x, y, z] of points) {
+        if (!isOn(x, y)) continue;
+        const at = `${Math.floor(x + 1e-6)} ${Math.floor(y + 1e-6)}`;
+        lowest.set(at, Math.min(lowest.get(at) ?? 0, z));
+      }
+      expect(lowest.size, edge).toBeGreaterThan(1);
+      expect(Math.max(...lowest.values()), edge).toBeLessThan(-7);
+    }
+  });
+
+  describe("without holding tabs", () => {
+    const model = { ...BOX, placement: { ...BOX.placement, position: [15, 15] as Point } };
+    const warns = (rings: Point[][], width = 60) => {
+      const document = project([rough({ type: "offset" })], [shapeOf(rings)], [model]);
+      Object.assign(document.stock, { width, height: 60, thickness: DEPTH });
+      return cut(document, deepMesh).warnings.some(({ code }) => code === "toolpath.noHoldingTabs");
+    };
+
+    it("doesn't warn where the area can't cut anything free", () => {
+      expect(warns([square(25, 25, 35, 35)])).toBe(false);
+    });
+
+    it("warns where the tool reaches the model's outline, or goes round something", () => {
+      // 1 mm inside the outline, less than the tool's radius.
+      expect(warns([square(16, 25, 35, 35)])).toBe(true);
+      expect(warns([square(20, 20, 40, 40), square(25, 25, 35, 35)])).toBe(true);
+      // The tool closes the 2 mm gap of a C.
+      const c: Point[] = [
+        [20, 20],
+        [40, 20],
+        [40, 29],
+        [35, 29],
+        [35, 25],
+        [25, 25],
+        [25, 35],
+        [35, 35],
+        [35, 31],
+        [40, 31],
+        [40, 40],
+        [20, 40],
+      ];
+      expect(warns([c])).toBe(true);
+      // The stock ends inside the model's outline, where the tool cuts through its edge.
+      expect(warns([square(25, 25, 35, 35)], 36)).toBe(true);
+    });
   });
 });
 
@@ -481,6 +607,21 @@ describe("CentreArea", () => {
     expect(ring.inside([40, 0], [40, 30])).toEqual([]);
   });
 
+  it("looks at no edges for a move above or below it", () => {
+    const circle = Array.from({ length: 4000 }, (_, i): Point => {
+      const angle = (2 * Math.PI * i) / 4000;
+      return [100 + 5 * Math.cos(angle), 100 + 5 * Math.sin(angle)];
+    });
+    const area = new CentreArea([circle]);
+    const { bandsBetween } = area as unknown as {
+      bandsBetween: (y0: number, y1: number) => unknown[];
+    };
+    for (const y of [50, 94, 106, 150]) {
+      expect(bandsBetween.call(area, y, y)).toEqual([]);
+      expect(area.inside([99, y], [101, y])).toEqual([]);
+    }
+  });
+
   it("gives the samples between which a pass is inside", () => {
     expect(samplesInside(ring, [0, 15], [30, 15], 31)).toEqual([
       [0, 10],
@@ -496,6 +637,56 @@ describe("CentreArea", () => {
       [19, 5],
     ]);
     expect(linkInside(ring, [5, 15], [25, 15])).toBeNull();
+  });
+});
+
+describe("edgeLaps", () => {
+  /** How many times the tool enters round a circle of `count` sides with nothing left at `gaps`. */
+  function entries(count: number, gaps: Point[], radius: number) {
+    const ring = Array.from({ length: count }, (_, i): Point => {
+      const angle = (2 * Math.PI * i) / count;
+      return [15 + 8 * Math.cos(angle), 15 + 8 * Math.sin(angle)];
+    });
+    const remaining = (x: number, y: number) =>
+      gaps.every(([gx, gy]) => Math.hypot(x - gx, y - gy) > radius);
+    const builder = new ToolpathBuilder(SAFE_Z, 1);
+    const travel = vi.spyOn(builder, "travel");
+    edgeLaps(builder, ball, {
+      grid: { columns: 300, rows: 300, cellWidth: 0.1, cellHeight: 0.1, angle: 0, origin: [0, 0] },
+      floor: -4,
+      dropper: { dropPoint: () => -4 },
+      restDropper: { remaining },
+      within: new CentreArea([ring]),
+    } as never);
+    return travel.mock.calls.length;
+  }
+
+  it.each([48, 5000])("joins short gaps anywhere on an edge of %i sides", (count) => {
+    const closing: Point = [23, 15];
+    const opposite: Point = [7, 15];
+    // Narrower than the tool, where the edge closes, on a corner.
+    expect(entries(count, [closing], 0.4)).toBe(1);
+    expect(entries(count, [opposite], 0.4)).toBe(1);
+    expect(entries(count, [closing, opposite], 0.4)).toBe(1);
+    // Wider than the tool.
+    expect(entries(count, [closing, opposite], 2)).toBe(2);
+  });
+});
+
+describe("clipLine", () => {
+  it("joins the ends of a closed contour too long to pass as arguments", () => {
+    const count = 200_000;
+    const points = Array.from({ length: count }, (_, i): [number, number] => {
+      const angle = (2 * Math.PI * i) / count;
+      return [10 * Math.cos(angle), 10 * Math.sin(angle)];
+    });
+    // All but its bottom, so the part up to there has most of the points.
+    const area = new CentreArea([square(-20, -9.5, 20, 20)]);
+    const parts = clipLine({ points, closed: true }, area);
+    expect(parts).toHaveLength(1);
+    expect(parts[0]?.closed).toBe(false);
+    expect(parts[0]?.points[0]?.[1]).toBeCloseTo(-9.5);
+    expect(parts[0]?.points.at(-1)?.[1]).toBeCloseTo(-9.5);
   });
 });
 

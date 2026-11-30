@@ -316,7 +316,7 @@ export function mergeStraight(points: [number, number][], closed: boolean): [num
  * The parts of `line` inside `area`, running the same way, or the line itself
  * if all of it is. Each lies on it, so it is as clear of the model.
  */
-function clipLine(line: IsoLine, area: CentreArea): IsoLine[] {
+export function clipLine(line: IsoLine, area: CentreArea): IsoLine[] {
   const [start] = line.points;
   if (!start) return [];
   const points = line.closed ? [...line.points, start] : line.points;
@@ -345,7 +345,8 @@ function clipLine(line: IsoLine, area: CentreArea): IsoLine[] {
   const first = parts[0];
   const last = parts.at(-1);
   if (line.closed && open && first && last && first !== last && first[0] === start) {
-    last.push(...first.slice(1));
+    // Not `push`, whose arguments a long contour would overflow the stack with.
+    parts[parts.length - 1] = last.concat(first.slice(1));
     parts.shift();
   }
   // Where a contour runs along the area's edge, rounding leaves specks of it.

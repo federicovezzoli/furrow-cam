@@ -6,10 +6,18 @@ import { type Flip, modelView } from "../../scene/sides";
 import type { Vec3 } from "../../scene/stock";
 import { cutterProfile } from "../../simulation/simulation";
 import type { ToolpathMessage } from "../messages";
-import { type Descent, depthLevels, descend } from "../passes";
+import { type Descent, depthLevels, descend, Track } from "../passes";
 import { LevelClearing } from "../pocket/pocket";
 import { type Toolpath, ToolpathBuilder, type ToolpathMove } from "../toolpath";
-import { type CentreArea, chainRuns, linkInside, type RowRun } from "./area";
+import {
+  type CentreArea,
+  chainRuns,
+  linkInside,
+  type RingSamples,
+  type RowRun,
+  ringSamples,
+  ringStops,
+} from "./area";
 import { heightContours, simplifyContour } from "./contours";
 import {
   coarsenedWarning,
@@ -39,6 +47,7 @@ import {
   restCoarsenedWarning,
   restCover,
   restStockSteps,
+  ringRuns,
   roughingArea,
   rowRuns,
   simplifyHeights,
@@ -324,12 +333,15 @@ export function padPolygon({ x, y, diameter }: TouchOffDisc, tolerance: number):
   });
 }
 
-/** One straight pass in the grid: the tip dropped onto the model at each sample. */
+/**
+ * One pass in the grid, straight along a row or a lap along the area's edge:
+ * the tip dropped onto the model at each sample.
+ */
 type RasterPass = {
   /** Where sample `i` is: along a row, at column centres, inside the grid or not. */
   sample: (i: number) => Point;
-  /** A side of the area's edge (ADR-0099), always cut the same way, after the rows. */
-  edge: boolean;
+  /** For a lap (ADR-0099), always cut the same way, after the rows: its samples. `null` for a row. */
+  ring: RingSamples | null;
   /** The lowest the tip may go at each sample. */
   tips: Float64Array;
   /** For rest machining along a row, the tip dropped onto the stock left at each sample. */
@@ -373,7 +385,8 @@ const SAME_HEIGHT = 1e-6;
  * and each level ends with a lap along the area's edges, which passes a
  * step-over apart may stop short of. Each entry comes down over the
  * stock to where the level above cut and goes down from there, ramping along
- * the pass where it runs flat for long enough.
+ * the pass where it runs flat for long enough, or else, within shapes, along
+ * the area's edge nearby (`edgeRamp`).
  */
 function* rasterLevels(
   tool: Tool,
@@ -450,28 +463,22 @@ function* rasterLevels(
     if (stockTips) restDropper?.dropLine(v, first, last, stockTips);
     passes.push({
       sample: (i) => [(first + i + 0.5) * cellWidth, v],
-      edge: false,
+      ring: null,
       tips,
       stockTips,
     });
   }
   const spacingAtMost = Math.min(cellWidth, cellHeight);
-  for (const ring of within?.rings ?? []) {
-    for (const [i, from] of ring.entries()) {
-      const to = ring[(i + 1) % ring.length] as Point;
-      const steps = Math.max(
-        1,
-        Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / spacingAtMost),
-      );
-      const sample = (i: number): Point => [
-        from[0] + ((to[0] - from[0]) * i) / steps,
-        from[1] + ((to[1] - from[1]) * i) / steps,
-      ];
-      const tips = Float64Array.from({ length: steps + 1 }, (_, i) =>
-        dropper.dropPoint(...sample(i), floor),
-      );
-      passes.push({ sample, edge: true, tips, stockTips: null });
-    }
+  for (const polygon of within?.rings ?? []) {
+    const ring = ringSamples(polygon, spacingAtMost);
+    const { points } = ring;
+    const tips = Float64Array.from(points, ([u, v]) => dropper.dropPoint(u, v, floor, 0, true));
+    passes.push({
+      sample: (i) => points[i % points.length] as Point,
+      ring,
+      tips,
+      stockTips: null,
+    });
   }
 
   const builder = new ToolpathBuilder(safeZ, entryClearance);
@@ -503,11 +510,62 @@ function* rasterLevels(
       builder.feed(at(u, v, heights[k] as number), tool.feedRate);
     }
   }
-  /** Feeds along a run of a pass: heights `cuts` at `points`. */
-  function cutRun(cuts: number[], points: Point[]) {
-    for (const i of simplifyHeights(cuts, RELIEF_TOLERANCE)) {
-      builder.feed(at(...(points[i] as Point), cuts[i] as number), tool.feedRate);
+  /** Feeds along `link` (`linkInside`) to its end at `endZ`, at `z` or over the model on the way. */
+  function followLink(link: Point[], from: Cutting, endZ: number, z: number) {
+    for (const [i, [u, v]] of link.entries()) {
+      const last = i === link.length - 1;
+      const to = { u, v, z: last ? endZ : Math.max(z, dropper.dropPoint(u, v, floor)) };
+      feedLink(from, to, z);
+      from = to;
     }
+  }
+  /** Feeds along a run of a pass: heights `cuts` at `points`, straight between `stops`. */
+  function cutRun(cuts: number[], points: Point[], stops: number[]) {
+    for (const [k, end] of stops.slice(1).entries()) {
+      const start = stops[k] as number;
+      for (const i of simplifyHeights(cuts.slice(start, end + 1), RELIEF_TOLERANCE)) {
+        const [u, v] = points[start + i] as Point;
+        builder.feed(at(u, v, cuts[start + i] as number), tool.feedRate);
+      }
+    }
+  }
+  /**
+   * For a pass that starts at `start` with no room to ramp down to `z`, from
+   * `top`: the nearest stretch of the area's edges, where the tool may go as
+   * low, that is long enough, and the way from its start to the pass inside
+   * the area. `null` without one near enough.
+   */
+  function edgeRamp(start: Point, z: number, top: number): { path: Point[]; link: Point[] } | null {
+    const { rampRun, minRampLength } = descent;
+    if (rampRun === null || top - z < SAME_HEIGHT) return null;
+    // As far along as a ramp down and back goes.
+    const enough = Math.max(minRampLength, ((top - z) * rampRun) / 2);
+    const near = passes.flatMap(({ ring, tips }) =>
+      (ring?.points ?? []).flatMap(([u, v], i) => {
+        const distance = Math.hypot(u - start[0], v - start[1]);
+        const clear = distance <= maxLink && (tips[i] as number) <= z;
+        return ring && clear ? [{ points: ring.points, tips, i, distance }] : [];
+      }),
+    );
+    near.sort((a, b) => a.distance - b.distance);
+    for (const { points, tips, i } of near) {
+      const count = points.length;
+      for (const way of [1, count - 1]) {
+        const path = [points[i] as Point];
+        let length = 0;
+        for (let k = 1; k <= count && length < enough; k++) {
+          const next = (i + k * way) % count;
+          if ((tips[next] as number) > z) break;
+          const [u, v] = path.at(-1) as Point;
+          const point = points[next] as Point;
+          length += Math.hypot(point[0] - u, point[1] - v);
+          path.push(point);
+        }
+        const link = length >= minRampLength && linkInside(within, path[0] as Point, start);
+        if (link) return { path, link };
+      }
+    }
+    return null;
   }
 
   // Gaps narrower than the tool aren't worth leaving the cut for.
@@ -516,8 +574,8 @@ function* rasterLevels(
   for (const [level, z] of levels.entries()) {
     let previous: Cutting | null = null;
     let zigzag = false;
-    for (const { sample, edge, tips, stockTips } of passes) {
-      const reversed = zigzag && !edge;
+    for (const { sample, ring, tips, stockTips } of passes) {
+      const reversed = zigzag && !ring;
       // Where the level above cut no lower than this one will, nothing is
       // left; nor where the earlier operations left nothing above the cut.
       const left = (i: number) =>
@@ -527,7 +585,8 @@ function* rasterLevels(
         return restDropper?.remaining(...sample(i), cut) ?? true;
       };
       let runs: [number, number][];
-      if (restDropper) runs = remainingRuns(left, tips.length, gap);
+      if (ring) runs = ringRuns(left, ring, tool.diameter);
+      else if (restDropper) runs = remainingRuns(left, tips.length, gap);
       else {
         let start = 0;
         while (start < tips.length && !left(start)) start++;
@@ -536,7 +595,8 @@ function* rasterLevels(
         runs = start <= end ? [[start, end]] : [];
       }
       if (runs.length === 0) continue;
-      const cutAt = (i: number) => Math.max(z, tips[i] as number);
+      // A lap's samples go on past its end from the first.
+      const cutAt = (i: number) => Math.max(z, tips[i % tips.length] as number);
       // Samples in the order the tool cuts them.
       const order = (i: number) => (reversed ? tips.length - 1 - i : i);
       if (reversed) {
@@ -548,17 +608,33 @@ function* rasterLevels(
       for (const [index, [a, b]] of runs.entries()) {
         const cuts = Array.from({ length: b - a + 1 }, (_, i) => cutAt(order(a + i)));
         const points = cuts.map((_, i) => pointAt(a + i));
-        const [startU, startV] = points[0] as Point;
+        const stops = ring ? ringStops(ring, a, b).map((i) => i - a) : [0, b - a];
+        const start = points[0] as Point;
+        const [startU, startV] = start;
         const [endU, endV] = points.at(-1) as Point;
         const startZ = cuts[0] as number;
-        // What the earlier operations left under the whole tool at the start.
-        const restTop = restDropper ? restDropper.highestUnder(startU, startU, startV) : null;
         const link =
           index === 0 &&
           previous &&
           Math.hypot(startU - previous.u, startV - previous.v) <= maxLink &&
-          linkInside(within, [previous.u, previous.v], [startU, startV]);
-        if (index > 0 && !edge) {
+          linkInside(within, [previous.u, previous.v], start);
+        if (link && previous) {
+          // Straight to the next pass, or round a corner, riding on the model.
+          followLink(link, previous, startZ, z);
+          cutRun(cuts, points, stops);
+          previous = { u: endU, v: endV, z: cuts.at(-1) as number };
+          continue;
+        }
+        // Ramps along the start of the pass where it cuts at the level, or
+        // along the area's edge nearby where that is too short.
+        let flat = 1;
+        while (flat < cuts.length && cuts[flat] === z) flat++;
+        const run = startZ === z ? points.slice(0, flat) : [start];
+        const ramp =
+          within && new Track(run).length < descent.minRampLength
+            ? edgeRamp(start, startZ, above)
+            : null;
+        if (index > 0 && !ring && !ramp) {
           // Across the gap, clear of what is left there.
           const before = runs[index - 1]?.[1] as number;
           const [beforeU, beforeV] = pointAt(before);
@@ -572,40 +648,30 @@ function* rasterLevels(
           );
           const [x, y] = toStock(grid, beforeU, beforeV);
           builder.rapid([x, y, lift]);
-        } else if (link && previous) {
-          // Straight to the next pass, or round a corner, riding on the model.
-          let from = previous;
-          for (const [i, [toU, toV]] of link.entries()) {
-            const last = i === link.length - 1;
-            const toZ = last ? startZ : Math.max(z, dropper.dropPoint(toU, toV, floor));
-            feedLink(from, { u: toU, v: toV, z: toZ }, z);
-            from = { u: toU, v: toV, z: toZ };
-          }
-          cutRun(cuts, points);
-          previous = { u: endU, v: endV, z: cuts.at(-1) as number };
-          continue;
         }
         // Over the stock, down to what the level above (or an earlier
         // operation) cut, then into this one.
-        const [x, y] = toStock(grid, startU, startV);
+        const path = ramp?.path ?? run;
+        const [entryU, entryV] = path[0] as Point;
+        // What the earlier operations left under the whole tool there.
+        const restTop = restDropper ? restDropper.highestUnder(entryU, entryU, entryV) : null;
+        const [x, y] = toStock(grid, entryU, entryV);
         const top = Math.max(startZ, restTop === null ? above : Math.min(above, restTop));
         const entry =
           restTop === null
             ? builder.clearance
             : Math.min(builder.clearance, restTop + builder.clearance);
-        if (index === 0 || edge) builder.travel(x, y);
+        if (index === 0 || ring || ramp) builder.travel(x, y);
         else builder.rapid([x, y, builder.position?.[2] ?? safeZ]);
         builder.rapid([x, y, Math.max(entry, top)]);
         builder.feed([x, y, top], tool.plungeRate);
-        // Ramps along the start of the pass where it cuts at the level.
-        let flat = 1;
-        while (flat < cuts.length && cuts[flat] === z) flat++;
-        const run = startZ === z ? points.slice(0, flat).map(([u, v]) => toStock(grid, u, v)) : [];
-        descend(descent, run.length > 1 ? run : [[x, y]], top, startZ);
-        cutRun(cuts, points);
+        const along = path.map(([u, v]) => toStock(grid, u, v));
+        descend(descent, along, top, startZ);
+        if (ramp) followLink(ramp.link, { u: entryU, v: entryV, z: startZ }, startZ, startZ);
+        cutRun(cuts, points, stops);
         previous = { u: endU, v: endV, z: cuts.at(-1) as number };
       }
-      if (!edge) zigzag = !zigzag;
+      if (!ring) zigzag = !zigzag;
     }
     above = z;
     yield progress(level);

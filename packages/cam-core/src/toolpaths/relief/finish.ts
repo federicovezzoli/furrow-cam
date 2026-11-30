@@ -24,7 +24,17 @@ import {
 } from "../../simulation/simulation";
 import type { ToolpathMessage } from "../messages";
 import { type Toolpath, ToolpathBuilder } from "../toolpath";
-import { CentreArea, chainRuns, linkInside, type RowRun, ringsRect, samplesInside } from "./area";
+import {
+  CentreArea,
+  chainRuns,
+  linkInside,
+  type RingSamples,
+  type RowRun,
+  ringSamples,
+  ringStops,
+  ringsRect,
+  samplesInside,
+} from "./area";
 import { rasterizeTriangles } from "./mesh-raster";
 
 /**
@@ -405,9 +415,12 @@ export class ToolDropper {
 
   /**
    * The tip height at `[x, y]` (in grid coordinates), no lower than `floor`,
-   * with the profile `widened` by `by`.
+   * with the profile `widened` by `by`. With `onEdge`, for a point that may be
+   * on the model's outline, where the cell it is in may not be over the model
+   * (cells are by their centres): it is over the model if any of the four
+   * cells centred nearest is.
    */
-  dropPoint(x: number, y: number, floor: number, by = 0): number {
+  dropPoint(x: number, y: number, floor: number, by = 0, onEdge = false): number {
     const { heights, profile } = this;
     const { columns, rows, cellWidth, cellHeight } = this.grid;
     const radius = profile.radius + by;
@@ -438,10 +451,14 @@ export class ToolDropper {
       if (distance > radius) continue;
       best = Math.max(best, disc.top - profile.height(Math.max(0, distance - by)));
     }
-    if (best < this.outside && this.empty(Math.floor(x / cellWidth), Math.floor(y / cellHeight))) {
-      return this.outside;
-    }
-    return best;
+    if (best >= this.outside) return best;
+    const around = onEdge ? [-0.5, 0.5] : [0];
+    const empty = around.every((du) =>
+      around.every((dv) =>
+        this.empty(Math.floor(x / cellWidth + du), Math.floor(y / cellHeight + dv)),
+      ),
+    );
+    return empty ? this.outside : best;
   }
 }
 
@@ -950,6 +967,33 @@ export function remainingRuns(
     if (last && run[0] - last[1] <= gap) last[1] = run[1];
     else runs.push(run);
     i = end;
+  }
+  return runs;
+}
+
+/**
+ * `remainingRuns` round a ring, joined across gaps of at most `gap`
+ * millimetres, where it closes too: a run may end past its last sample, on
+ * the samples from the first on.
+ */
+export function ringRuns(
+  remaining: (i: number) => boolean,
+  { points, along }: RingSamples,
+  gap: number,
+): [number, number][] {
+  const count = points.length;
+  const at = (i: number) => along[i] as number;
+  const runs: [number, number][] = [];
+  for (const run of remainingRuns((i) => remaining(i % count), count + 1, 0)) {
+    const last = runs.at(-1);
+    if (last && at(run[0]) - at(last[1]) <= gap) last[1] = run[1];
+    else runs.push(run);
+  }
+  const [first] = runs;
+  const last = runs.at(-1);
+  if (first && last && first !== last && at(first[0]) + at(count) - at(last[1]) <= gap) {
+    last[1] = first[1] + count;
+    runs.shift();
   }
   return runs;
 }
@@ -1561,13 +1605,17 @@ export function rowRuns(
 /** The tip dropped onto the model at a point of the grid. */
 type Dropped = { u: number; v: number; z: number };
 
-/** Feeds straight from `from` to `to`, following the model, and stays at `to`. */
+/**
+ * Feeds straight from `from` to `to`, following the model, and stays at `to`.
+ * `onEdge` is for `dropPoint`.
+ */
 function feedOnModel(
   builder: ToolpathBuilder,
   tool: Tool,
   { grid, dropper, floor }: Pick<FinishSetup, "grid" | "dropper" | "floor">,
   from: Dropped,
   to: Dropped,
+  onEdge = false,
 ) {
   const du = to.u - from.u;
   const dv = to.v - from.v;
@@ -1576,9 +1624,10 @@ function feedOnModel(
   const at = (k: number) => [from.u + (du * k) / steps, from.v + (dv * k) / steps] as const;
   const tips = new Float64Array(steps + 1);
   tips[0] = from.z;
-  for (let k = 1; k < steps; k++) tips[k] = dropper.dropPoint(...at(k), floor);
+  for (let k = 1; k < steps; k++) tips[k] = dropper.dropPoint(...at(k), floor, 0, onEdge);
   tips[steps] = to.z;
-  const between = (k: number, f: number, by?: number) => dropper.dropPoint(...at(k + f), floor, by);
+  const between = (k: number, f: number, by?: number) =>
+    dropper.dropPoint(...at(k + f), floor, by, onEdge);
   for (const [k, z] of sampleMoves(tips, length / steps, between)) {
     // The first may climb straight up from where the tool is; the
     // builder drops a move that goes nowhere.
@@ -1600,35 +1649,30 @@ export function edgeLaps(
 ) {
   const { grid, dropper, floor, restDropper, within } = setup;
   const step = Math.min(grid.cellWidth, grid.cellHeight);
-  const gap = Math.ceil(finishingDiameter(tool) / step);
   for (const ring of within?.rings ?? []) {
-    let down = false;
-    for (const [i, a] of ring.entries()) {
-      const b = ring[(i + 1) % ring.length] as Point;
-      const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
-      const dropped = (k: number): Dropped => {
-        const u = a[0] + ((b[0] - a[0]) * k) / steps;
-        const v = a[1] + ((b[1] - a[1]) * k) / steps;
-        return { u, v, z: dropper.dropPoint(u, v, floor) };
-      };
-      const left = (k: number) => {
-        const { u, v, z } = dropped(k);
-        return restDropper?.remaining(u, v, z) ?? true;
-      };
-      const runs = restDropper ? remainingRuns(left, steps + 1, gap) : [[0, steps] as const];
-      let end = -1;
-      for (const [first, last] of runs) {
-        const from = dropped(first);
-        if (!(down && first === 0)) {
-          const [x, y] = toStock(grid, from.u, from.v);
-          builder.travel(x, y);
-          builder.rapid([x, y, Math.max(builder.clearance, from.z)]);
-          builder.feed([x, y, from.z], tool.plungeRate);
-        }
-        feedOnModel(builder, tool, setup, from, dropped(last));
-        end = last;
+    const samples = ringSamples(ring, step);
+    const { points } = samples;
+    const dropped = (k: number): Dropped => {
+      const [u, v] = points[k % points.length] as Point;
+      return { u, v, z: dropper.dropPoint(u, v, floor, 0, true) };
+    };
+    const left = (k: number) => {
+      if (!restDropper) return true;
+      const { u, v, z } = dropped(k);
+      return restDropper.remaining(u, v, z);
+    };
+    // Gaps narrower than the tool aren't worth leaving the cut for.
+    for (const [first, last] of ringRuns(left, samples, finishingDiameter(tool))) {
+      let from = dropped(first);
+      const [x, y] = toStock(grid, from.u, from.v);
+      builder.travel(x, y);
+      builder.rapid([x, y, Math.max(builder.clearance, from.z)]);
+      builder.feed([x, y, from.z], tool.plungeRate);
+      for (const k of ringStops(samples, first, last).slice(1)) {
+        const to = dropped(k);
+        feedOnModel(builder, tool, setup, from, to, true);
+        from = to;
       }
-      down = end === steps;
     }
   }
 }
