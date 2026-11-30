@@ -266,7 +266,11 @@ export function samplesInside(
  * leaving `area`: straight there, or else round one corner along X and Y,
  * which gets past a side that curves in. `null` if neither does.
  */
-export function linkInside(area: CentreArea | null, from: Point, to: Point): Point[] | null {
+export function linkInside(
+  area: Pick<CentreArea, "covers"> | null,
+  from: Point,
+  to: Point,
+): Point[] | null {
   if (!area || area.covers(from, to)) return [to];
   for (const corner of [
     [to[0], from[1]],
