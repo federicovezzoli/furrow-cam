@@ -67,3 +67,4 @@ The material-removal simulation (PRD-0001 **R10**, ADR-0019) replays the toolpat
 - 2026-11-28: the program beside the simulator, its line highlighted, click to seek, warnings linked to their lines (#684)
 - 2026-11-28: the reader follows `G10 L20` zeroing, probing that loses only the axes it names, a retract from an unknown height, `$` controller commands (homing loses the axes it homes), `M62`–`M65` outputs, and a lost position warned of only where a move needs it (#684)
 - 2026-11-30: the program's messages show once: in the program panel while it shows, otherwise under the timeline (#703, ADR-0100)
+- 2026-11-30: an XY rapid straight after homing Z (`$H`, `$HZ`) isn't warned of: homing is taken to end clear of the stock, though its work Z stays unknown. This assumes Z homes upwards; on a machine that homes Z towards the bed, that rapid gives no warning (#702)
