@@ -477,6 +477,29 @@ describe("ReliefRoughOperation", () => {
   });
 });
 
+describe("a 3D operation's shapes boundary (#699)", () => {
+  const targets = [{ shapeId: SQUARE_ID, paths: null }];
+  const boundaries = [
+    { type: "model" },
+    { type: "margin", distance: 5 },
+    { type: "stock" },
+    { type: "shapes" },
+  ] as const;
+
+  for (const operation of [reliefRough, reliefFinish]) {
+    it.each(boundaries)(`of ${operation.type}: $type`, (boundary) => {
+      const bounded = { ...operation, params: { ...operation.params, boundary } };
+      const issues = (candidate: unknown) =>
+        Operation.safeParse(candidate).error?.issues.map(({ message }) => message);
+      const shapes = boundary.type === "shapes";
+      expect(issues(bounded)).toEqual(shapes ? ["operation.boundaryNeedsShapes"] : undefined);
+      expect(issues({ ...bounded, targets })).toEqual(
+        shapes ? undefined : ["operation.modelNotShapes"],
+      );
+    });
+  }
+});
+
 describe("toolProblem", () => {
   const document = fullDocument();
   const profile = document.operations[0] as Operation;

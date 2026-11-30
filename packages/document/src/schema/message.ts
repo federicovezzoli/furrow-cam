@@ -105,6 +105,7 @@ export const DOCUMENT_MESSAGES = [
   "operation.flatBottomEndMill",
   "operation.onlyVBitsVCarve",
   "operation.modelNotShapes",
+  "operation.boundaryNeedsShapes",
   "operation.peelStart",
   "operation.drillsCantCutSideways",
   "archive.notAProject",

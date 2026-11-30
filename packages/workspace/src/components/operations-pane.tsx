@@ -264,6 +264,8 @@ function OperationRow({
           requestAnimationFrame(() => handle.focus());
         }}
         aria-label={t("reorderLabel", { name: operation.name })}
+        // The demo videos reorder by place in the list (ADR-0075).
+        data-demo={`operation-${index + 1}-reorder`}
         title={t("reorder")}
         className="cursor-grab text-muted-foreground active:cursor-grabbing"
       >

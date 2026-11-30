@@ -46,6 +46,8 @@ export const TOOLPATH_MESSAGES = [
   "toolpath.restCoarsened",
   "toolpath.roughNothing",
   "toolpath.marginOffStock",
+  "toolpath.boundaryEmpty",
+  "toolpath.skippedOpenBoundary",
   "toolpath.restOperationFailed",
 ] as const;
 

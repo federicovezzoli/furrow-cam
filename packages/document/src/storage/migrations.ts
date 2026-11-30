@@ -440,6 +440,9 @@ export const migrations: Readonly<Record<number, Migration>> = {
     }
     return doc;
   },
+  // #699: 3D operations can be limited to shapes (ADR-0099). Existing ones
+  // aren't; the bump keeps older releases from opening documents that are.
+  46: (doc) => doc,
 };
 
 /** Thrown when a document can't be upgraded to the current schema version. */

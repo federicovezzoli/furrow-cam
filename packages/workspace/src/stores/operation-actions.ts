@@ -28,6 +28,7 @@ import {
   type ProjectDocument,
   ReliefFinishParams,
   ReliefRoughParams,
+  type RoughingBoundary,
   type Shape,
   type StockSide,
   stockPins,
@@ -509,7 +510,10 @@ export function replaceToolSnapshots(
   return rejected;
 }
 
-/** Sets what the operation cuts; shapes and paths no longer in the document are skipped. */
+/**
+ * Sets what the operation cuts, or the shapes bounding a 3D one (ADR-0099);
+ * shapes and paths no longer in the document are skipped.
+ */
 export function setOperationTargets(
   store: DocumentStore,
   id: string,
@@ -518,6 +522,11 @@ export function setOperationTargets(
   const { document } = store.getState();
   const existing = normalizeTargets(document.geometry, targets);
   const operation = document.operations.find((candidate) => candidate.id === id);
+  if (operation?.type === "relief_finish" || operation?.type === "relief_rough") {
+    const { boundary } = operation.params;
+    if (boundary.type === "shapes") return setReliefBoundary(store, id, boundary, targets);
+    return { ok: false, error: { code: "operation.modelNotShapes" } };
+  }
   if (existing.length === 0 && !(operation && hasPlacedHoles(operation))) {
     return { ok: false, error: { code: "workspace.needsShape" } };
   }
@@ -525,6 +534,41 @@ export function setOperationTargets(
     operation.targets = existing;
     // A pin drill (#356) cuts its shapes again.
     if (operation.type === "drill") operation.params.pins = false;
+  });
+  return OK;
+}
+
+/**
+ * Sets what a 3D operation covers (ADR-0064, ADR-0099) as one undo step:
+ * `targets` for the `shapes` boundary, at least one of their paths closed,
+ * and none for the others.
+ */
+export function setReliefBoundary(
+  store: DocumentStore,
+  id: string,
+  boundary: RoughingBoundary,
+  targets: OperationTarget[],
+): ActionResult {
+  const { document } = store.getState();
+  const operation = document.operations.find((candidate) => candidate.id === id);
+  if (operation?.type !== "relief_finish" && operation?.type !== "relief_rough") return OK;
+  const shapes = boundary.type === "shapes";
+  const existing = shapes ? normalizeTargets(document.geometry, targets) : [];
+  const closed = operationShapes(document.geometry, existing).some(({ paths }) =>
+    paths.some((path) => path.closed),
+  );
+  if (shapes && !closed) return { ok: false, error: { code: "operation.boundaryNeedsShapes" } };
+  const error = operationError({
+    ...operation,
+    targets: existing,
+    params: { ...operation.params, boundary },
+  } as Operation);
+  if (error) return { ok: false, error };
+  changeOperation(store, "setReliefBoundary", id, (draft) => {
+    if (draft.type !== "relief_finish" && draft.type !== "relief_rough") return;
+    // None stays the same list, so a margin's edits record only the margin.
+    if (existing.length > 0 || draft.targets.length > 0) draft.targets = existing;
+    draft.params.boundary = boundary;
   });
   return OK;
 }

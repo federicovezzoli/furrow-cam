@@ -38,6 +38,8 @@ import { modelOperations, removeModel } from "../stores/model-actions";
 /** One row of the tree, in the order shown. */
 type Row = {
   key: string;
+  /** Its place in the tree, whatever its ids: `1-2` is the first object's second shape. */
+  place: string;
   level: 1 | 2 | 3;
   kind: "drawing" | "shape" | "path" | "model";
   /** The drawing, shape or model; a path row's shape. */
@@ -119,12 +121,13 @@ export function ObjectsPane() {
       if (shapes) shapes.push(shape);
       else byDrawing.set(shape.drawingId, [shape]);
     }
-    for (const drawing of drawings) {
+    for (const [d, drawing] of drawings.entries()) {
       const shapes = byDrawing.get(drawing.id) ?? [];
       const open = expanded.has(drawing.id);
       const inherited = { hidden: drawing.hidden === true, locked: drawing.locked === true };
       list.push({
         key: drawing.id,
+        place: `${d + 1}`,
         level: 1,
         kind: "drawing",
         id: drawing.id,
@@ -147,6 +150,7 @@ export function ObjectsPane() {
         const shapeOpen = several && expanded.has(shape.id);
         list.push({
           key: shape.id,
+          place: `${d + 1}-${i + 1}`,
           level: 2,
           kind: "shape",
           id: shape.id,
@@ -164,6 +168,7 @@ export function ObjectsPane() {
         for (const ref of shapePaths(shape)) {
           list.push({
             key: pathKey(ref),
+            place: `${d + 1}-${i + 1}-${ref.path + 1}`,
             level: 3,
             kind: "path",
             id: shape.id,
@@ -180,9 +185,10 @@ export function ObjectsPane() {
         }
       });
     }
-    for (const model of models) {
+    for (const [m, model] of models.entries()) {
       list.push({
         key: model.id,
+        place: `${drawings.length + m + 1}`,
         level: 1,
         kind: "model",
         id: model.id,
@@ -344,6 +350,8 @@ export function ObjectsPane() {
               else rowRefs.current.delete(row.key);
             }}
             role="treeitem"
+            // The demo videos find rows, and their arrows, by place (ADR-0075).
+            data-demo={`object-${row.place}`}
             aria-level={row.level}
             aria-selected={selected === "all"}
             aria-expanded={row.expanded ?? undefined}
@@ -355,7 +363,7 @@ export function ObjectsPane() {
             }}
             onClick={(event) => select(row, event.shiftKey || event.ctrlKey || event.metaKey)}
             className={cn(
-              "flex min-w-0 cursor-default items-center gap-1 rounded-md py-0.5 pr-1 outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              "flex min-w-0 cursor-default select-none items-center gap-1 rounded-md py-0.5 pr-1 outline-none focus-visible:ring-1 focus-visible:ring-ring",
               selected === "all"
                 ? "bg-accent text-accent-foreground"
                 : selected === "some"
@@ -369,6 +377,7 @@ export function ObjectsPane() {
               {row.expanded !== null && (
                 <ChevronRightIcon
                   aria-hidden
+                  data-demo={`object-${row.place}-expand`}
                   className={cn("size-3.5 transition-transform", row.expanded && "rotate-90")}
                   onClick={(event) => {
                     event.stopPropagation();

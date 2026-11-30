@@ -94,12 +94,15 @@ export function SimulatorViewport({ children }: { children?: React.ReactNode }) 
       : null;
   const t = useTranslations("Viewport");
   const tAll = useTranslations();
+  // Nothing to post, or the post failed: no text, and the timeline says why.
+  const shownProgram = showProgram && playback.program?.gcode ? playback.program : null;
   const status = [
     ...(side === "bottom" ? [t("bottomSideHint")] : []),
     // The top side is played back as it is cut, before the stock is turned over.
     ...(side === "top" && stock.twoSided ? [t("topSideSimulationHint")] : []),
     ...simulationStatus(t, { ...playback, skipped }),
-    ...programStatus(t, tAll, playback.program),
+    // The panel lists them itself, linked to their lines (ADR-0100).
+    ...(shownProgram ? [] : programStatus(t, tAll, playback.program)),
   ];
   const { store, path, parts } = playback;
   const scene = useMemo(() => path && { store, path, parts }, [store, path, parts]);
@@ -168,10 +171,7 @@ export function SimulatorViewport({ children }: { children?: React.ReactNode }) 
             </p>
           )}
         </section>
-        {/* Nothing to post, or the post failed: no text, and the timeline says why. */}
-        {showProgram && playback.program?.gcode && (
-          <ProgramPanel store={store} path={path} program={playback.program} />
-        )}
+        {shownProgram && <ProgramPanel store={store} path={path} program={shownProgram} />}
       </div>
       <PlaybackTimeline
         store={store}
@@ -187,7 +187,7 @@ export function SimulatorViewport({ children }: { children?: React.ReactNode }) 
   );
 }
 
-/** Warnings shown under the timeline; the rest are counted. */
+/** Warnings shown under the timeline while the program panel isn't; the rest are counted. */
 const SHOWN_WARNINGS = 3;
 
 /**

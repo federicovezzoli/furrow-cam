@@ -73,6 +73,31 @@ describe("ObjectsPane (ADR-0080)", () => {
     expect(row(model.fileName)).toBeTruthy();
   });
 
+  it("anchors rows and their arrows by place for the demo videos, not by id (ADR-0075)", () => {
+    const { workspace } = render();
+    const anchor = (name: string) => {
+      const element = document.querySelector(`[data-demo="${name}"]`);
+      if (!element) throw new Error(`No anchor ${name}`);
+      return element;
+    };
+    expect(anchor("object-1")).toBe(row("part.dxf"));
+    expect(anchor("object-2")).toBe(row(model.fileName));
+    // Nothing below the model.
+    expect(document.querySelector('[data-demo="object-2-expand"]')).toBeNull();
+
+    fireEvent.click(anchor("object-1-expand"));
+    fireEvent.click(anchor("object-1-1-expand"));
+    expect(anchor("object-1-1")).toBe(row("Square"));
+    expect(anchor("object-1-1-2")).toBe(row("Path 2"));
+    expect(anchor("object-1-2")).toBe(row("Hole"));
+    // The arrows expand without selecting.
+    expect(workspace.getState().selectedPaths).toEqual([]);
+
+    fireEvent.click(anchor("object-1-2"));
+    fireEvent.click(anchor("object-1-1"), { shiftKey: true });
+    expect(workspace.getState().selectedPaths).toEqual([circle0, square0, square1]);
+  });
+
   it("selects what a row stands for, entering its drawing below the top level", () => {
     const { workspace } = render();
     fireEvent.click(row("part.dxf"));
@@ -144,10 +169,10 @@ describe("ObjectsPane (ADR-0080)", () => {
   it("marks what the selected operation cuts", () => {
     const { workspace } = render();
     fireEvent.keyDown(row("part.dxf"), { key: "ArrowRight" });
-    expect(screen.queryAllByLabelText("Cut by the selected operation")).toHaveLength(0);
+    expect(screen.queryAllByLabelText("Used by the selected operation")).toHaveLength(0);
     act(() => workspace.getState().selectOperation(OPERATION_ID));
     // The profile cuts the whole square and the circle, so the drawing too.
-    expect(screen.getAllByLabelText("Cut by the selected operation")).toHaveLength(3);
+    expect(screen.getAllByLabelText("Used by the selected operation")).toHaveLength(3);
   });
 
   it("selects a drawing as the viewport does, leaving out a shape locked on its own", () => {
