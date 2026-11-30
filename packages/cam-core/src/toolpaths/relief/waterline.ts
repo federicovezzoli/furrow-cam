@@ -2,18 +2,25 @@ import type { FinishingStrategy, ReliefFinishOperation } from "@furrow/document"
 import type { HeightmapGrid } from "../../simulation/simulation";
 import { depthLevels } from "../passes";
 import { type Toolpath, ToolpathBuilder } from "../toolpath";
-import type { CentreArea } from "./area";
+import { CentreArea, chainRuns } from "./area";
 import {
+  edgeLaps,
   FINISH_SETUP_SHARE,
   type FinishSetup,
+  finishingBoundary,
   finishingDiameter,
+  passesSteps,
+  passRows,
   RELIEF_TOLERANCE,
   type ReliefFinishOptions,
+  reachesPastModel,
   remainingRuns,
+  rowRuns,
   ToolDropper,
   toStock,
   widened,
 } from "./finish";
+import { runsWhere, shallowAreaSteps } from "./shallow";
 
 /**
  * Waterline finishing (#130, PRD-0005 S10, ADR-0039): contours at constant
@@ -29,6 +36,12 @@ const ROWS_PER_STEP = 32;
 
 /** Of the progress after the setup, what the map of tip heights takes. */
 const TIPS_SHARE = 0.5;
+
+/** Of the progress after the setup, what finding and filling the shallow areas takes, for `fillShallow`. */
+const FILL_SHARE = 0.2;
+
+/** Of `FILL_SHARE`, what finding them takes. */
+const FIND_SHARE = 0.3;
 
 /**
  * How far past its radius the tool is checked when contour points and moves
@@ -392,11 +405,23 @@ function densify(points: [number, number][], spacing: number): [number, number][
  *
  * With rest machining, a contour is only cut where the tool there meets
  * more than `REST_MATERIAL` of the stock left, retracting across the gaps.
+ *
+ * With `fillShallow` (ADR-0101), zig-zag passes along X a step-over apart
+ * come after the contours, where those are further apart than that
+ * (`shallowAreaSteps`), cut as parallel ones are. The tool stays down between
+ * two only within the same shallow area, for up to two tool diameters. Within
+ * shapes, laps along the area's edges come last (`edgeLaps`), on steep parts
+ * too: contours stop short of an edge that runs along them.
  */
 export function* waterlineSteps(
   operation: ReliefFinishOperation,
-  {
+  setup: FinishSetup,
+  strategy: Extract<FinishingStrategy, { type: "waterline" }>,
+  { safeZ, entryClearance }: Pick<ReliefFinishOptions, "safeZ" | "entryClearance">,
+): Generator<number, Toolpath> {
+  const {
     grid,
+    area,
     within,
     heights,
     profile,
@@ -406,12 +431,13 @@ export function* waterlineSteps(
     outside,
     restDropper,
     warnings,
-  }: FinishSetup,
-  strategy: Extract<FinishingStrategy, { type: "waterline" }>,
-  { safeZ, entryClearance }: Pick<ReliefFinishOptions, "safeZ" | "entryClearance">,
-): Generator<number, Toolpath> {
-  const { tool } = operation;
+  } = setup;
+  const { tool, params } = operation;
   const share = 1 - FINISH_SETUP_SHARE;
+  const levelsShare = 1 - TIPS_SHARE - (strategy.fillShallow ? FILL_SHARE : 0);
+  // Past the model's outline, the grid may reach further than the area.
+  const beyond = reachesPastModel(finishingBoundary(params));
+  const contoured = beyond ? new CentreArea([area]) : within;
   const tips = yield* tipHeightsSteps(
     { grid, dropper, floor },
     FINISH_SETUP_SHARE,
@@ -448,7 +474,7 @@ export function* waterlineSteps(
   const blocks = squareBlocks(tips, grid);
   for (const [index, z] of levels.entries()) {
     const contours = isoLines(tips, grid, z, { exact: dropper, widened: checker }, blocks);
-    const lines = within ? contours.flatMap((line) => clipLine(line, within)) : contours;
+    const lines = contoured ? contours.flatMap((line) => clipLine(line, contoured)) : contours;
     while (lines.length > 0) {
       // The nearest contour next; a closed one from its nearest point.
       const [u0, v0] = previous ?? [0, 0];
@@ -504,8 +530,45 @@ export function* waterlineSteps(
         previous = path[b] as [number, number, number];
       }
     }
-    yield FINISH_SETUP_SHARE +
-      share * (TIPS_SHARE + ((1 - TIPS_SHARE) * (index + 1)) / levels.length);
+    yield FINISH_SETUP_SHARE + share * (TIPS_SHARE + (levelsShare * (index + 1)) / levels.length);
+  }
+  if (strategy.fillShallow) {
+    const spacing = (finishingDiameter(tool) * params.stepOver) / 100;
+    const start = 1 - share * FILL_SHARE;
+    const found = start + share * FILL_SHARE * FIND_SHARE;
+    const shallow = yield* shallowAreaSteps(
+      tips,
+      grid,
+      { slope: strategy.stepDown / spacing, grow: spacing, beyond },
+      start,
+      found,
+    );
+    const rows = passRows(operation, setup).map(({ row, first, last }) =>
+      rowRuns(within, grid, row, first, last).flatMap((run) =>
+        runsWhere((column) => shallow.has(column, row), run.first, run.last).map(([a, b]) => ({
+          row,
+          first: a,
+          last: b,
+        })),
+      ),
+    );
+    const drop = (row: number, first: number, last: number, out: Float64Array) => {
+      if (row >= 0 && row < grid.rows && first >= 0 && last < grid.columns) {
+        out.set(tips.subarray(row * grid.columns + first, row * grid.columns + last + 1));
+        return;
+      }
+      out.fill(floor);
+      dropper.dropLine((row + 0.5) * grid.cellHeight, first, last, out);
+    };
+    yield* passesSteps(
+      builder,
+      tool,
+      setup,
+      chainRuns(rows),
+      { zigzag: true, drop, link: (from, to) => shallow.link(within, from, to, maxLink) },
+      { safeZ, from: found, to: 1 },
+    );
+    edgeLaps(builder, tool, setup);
   }
   builder.retract();
   return { moves: builder.moves, warnings };

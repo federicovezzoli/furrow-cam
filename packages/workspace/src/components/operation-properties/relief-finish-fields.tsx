@@ -14,6 +14,7 @@ import { useSelectionTargets } from "../../hooks/use-selection-targets";
 import { useDocumentStore, useDocumentStoreApi } from "../../providers/workspace-stores";
 import { gestureHandlers } from "../../stores/gesture-handlers";
 import { setReliefBoundary, updateReliefFinishParams } from "../../stores/operation-actions";
+import { Checkbox } from "../checkbox";
 import {
   BoundaryFields,
   RestCheckbox,
@@ -23,10 +24,10 @@ import {
   useParamsUpdate,
 } from "./fields";
 
-/** What picking each finishing strategy sets: contours start 0.5 mm apart, spirals at the outline. */
+/** What picking each finishing strategy sets: contours start 0.5 mm apart and fill shallow areas, spirals at the outline. */
 const DEFAULT_FINISHING_STRATEGIES: Record<FinishingStrategy["type"], FinishingStrategy> = {
   parallel: { type: "parallel", angle: 0, direction: "zigzag" },
-  waterline: { type: "waterline", stepDown: 0.5 },
+  waterline: { type: "waterline", stepDown: 0.5, fillShallow: true },
   spiral: { type: "spiral", start: "outside" },
 };
 
@@ -98,11 +99,18 @@ export function ReliefFinishFields({ operation }: { operation: ReliefFinishOpera
           units={units}
           min={MIN_LENGTH}
           value={strategy.stepDown}
-          onValueChange={(stepDown) =>
-            update("strategy", { strategy: { type: "waterline", stepDown } })
-          }
+          onValueChange={(stepDown) => update("strategy", { strategy: { ...strategy, stepDown } })}
           error={errors.strategy}
           {...gestures}
+        />
+      )}
+      {strategy.type === "waterline" && (
+        <Checkbox
+          id="relief-fill-shallow"
+          label={t("fillShallow")}
+          hint={t(strategy.fillShallow ? "fillShallowHint" : "noFillShallowHint")}
+          checked={strategy.fillShallow}
+          onChange={(fillShallow) => update("strategy", { strategy: { ...strategy, fillShallow } })}
         />
       )}
       {strategy.type === "spiral" && (
@@ -126,7 +134,7 @@ export function ReliefFinishFields({ operation }: { operation: ReliefFinishOpera
           </NativeSelect>
         </Row>
       )}
-      {strategy.type !== "waterline" && (
+      {(strategy.type !== "waterline" || strategy.fillShallow) && (
         <StepOverField
           id="relief-step-over"
           tool={tool}
@@ -182,9 +190,11 @@ export function ReliefFinishFields({ operation }: { operation: ReliefFinishOpera
         error={errors.boundary}
         onChange={(boundary) => update("boundary", { boundary })}
       />
-      {strategy.type === "waterline" && reachesPastModel(params.boundary) && (
-        <p className="text-muted-foreground">{t("finishBoundaryWaterline")}</p>
-      )}
+      {strategy.type === "waterline" &&
+        !strategy.fillShallow &&
+        reachesPastModel(params.boundary) && (
+          <p className="text-muted-foreground">{t("finishBoundaryWaterline")}</p>
+        )}
       <RestCheckbox
         id="relief-finish-rest"
         checked={params.rest}

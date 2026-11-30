@@ -163,7 +163,8 @@ describe("the touch-off pad", () => {
   const finishes: FinishingStrategy[] = [
     { type: "parallel", angle: 0, direction: "zigzag" },
     { type: "parallel", angle: 30, direction: "one_way" },
-    { type: "waterline", stepDown: 1 },
+    { type: "waterline", stepDown: 1, fillShallow: false },
+    { type: "waterline", stepDown: 1, fillShallow: true },
     { type: "spiral", start: "outside" },
   ];
   for (const strategy of finishes) {
@@ -268,6 +269,7 @@ describe("3D finishing within a margin (#396)", () => {
     { type: "parallel", angle: 30, direction: "one_way" },
     { type: "spiral", start: "outside" },
     { type: "spiral", start: "centre" },
+    { type: "waterline", stepDown: 1, fillShallow: true },
   ];
   for (const strategy of finishes) {
     it(`finishes the margin's floor and leaves the stock top beyond, with ${strategy.type}`, () => {
@@ -291,8 +293,44 @@ describe("3D finishing within a margin (#396)", () => {
     for (const [x, y] of outsideMargin) expect(at(x, y)).toBe(0);
   });
 
-  it("keeps waterline on the model's outline, whatever the boundary", () => {
-    const strategy = { type: "waterline", stepDown: 1 } as const;
+  it("keeps filled waterline's contours inside a margin narrower than the tool's reach", () => {
+    // The contours round the model would be a radius out: past where a margin
+    // of less than the diameter lets the tool's centre go.
+    const distance = 4;
+    const strategy = { type: "waterline", stepDown: 1, fillShallow: true } as const;
+    const boundary = { type: "margin", distance } as const;
+    const [toolpath] = toolpaths(project([finishing(strategy, { boundary }, endMill)], null));
+    const feeds = toolpath?.moves.filter(({ kind }) => kind === "feed").map(({ to }) => to) ?? [];
+    expect(feeds.length).toBeGreaterThan(0);
+    const radius = endMill.diameter / 2;
+    // The model is from (15, 15) to (35, 25).
+    for (const [x, y] of feeds) {
+      expect(x - radius).toBeGreaterThanOrEqual(15 - distance - 1e-6);
+      expect(x + radius).toBeLessThanOrEqual(35 + distance + 1e-6);
+      expect(y - radius).toBeGreaterThanOrEqual(15 - distance - 1e-6);
+      expect(y + radius).toBeLessThanOrEqual(25 + distance + 1e-6);
+    }
+  });
+
+  it("finishes the whole stock's floor with waterline filling the shallow areas", () => {
+    const strategy = { type: "waterline", stepDown: 1, fillShallow: true } as const;
+    const boundary = { type: "stock" } as const;
+    const doc = project([finishing(strategy, { boundary }, endMill)], CORNER);
+    expect(toolpathInputs(doc)[0]?.stock).toEqual({ min: [0, 0], max: [60, 50] });
+    const at = simulate(doc);
+    for (const [x, y] of [
+      [59.8, 49.8],
+      [0.2, 49.8],
+      [59.8, 0.2],
+      [30, 45],
+    ] as const) {
+      expect(at(x, y)).toBeCloseTo(-10);
+    }
+    expectPadUncut(at, CORNER);
+  });
+
+  it("keeps waterline without filling on the model's outline, whatever the boundary", () => {
+    const strategy = { type: "waterline", stepDown: 1, fillShallow: false } as const;
     const doc = project([finishing(strategy), finishing(strategy, { boundary: margin })], null);
     expect(toolpathInputs(doc)[1]?.stock).toBeNull();
     const [a, b] = toolpaths(doc);

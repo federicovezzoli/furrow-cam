@@ -44,7 +44,7 @@ Furrow CAM only machines 2D drawings (PRD-0001), which lists "3D surfacing / fre
 | S7 | Meshes are stored with the project, kept by its saved versions, and deleted with it. A project with meshes exports as one `.zip` file (document and meshes) and imports back from it; projects without meshes still export as `.furrow.json` | Must |
 | S8 | **Rest machining:** an operation can start from the stock left by the operations before it, so a smaller tool only cuts where material remains | Should |
 | S9 | Corner clean-up of the model's concave edges with a small tool | Could |
-| S10 | Other finishing patterns: waterline (constant Z) and spiral | Should |
+| S10 | Other finishing patterns: waterline (constant Z) and spiral. Waterline can also finish the shallow areas between its contours, with passes a step-over apart, and then covers the operation's boundary (ADR-0101) | Should |
 | S11 | Rest machining for 2D pockets, reusing S8 | Could |
 | S12 | 3D operations leave the touch-off pad, once the user turns it on, at the stock top (PRD-0002 Z11), so Z can be zeroed on it after the tool change between roughing and finishing | Should |
 | S13 | Holding tabs on one-sided jobs: the user can turn on the holding tabs of PRD-0011 B5 without making the project two-sided. Each stands its thickness up from the stock bottom, so a model reaching the stock bottom stays held until the last pass. A warning when such a model has none | Should |
@@ -85,3 +85,4 @@ None.
 - 2026-11-27: S2 imports a model at its size, even past the stock; fitting it is the user's choice (#673, ADR-0095)
 - 2026-11-27: S1 warns when an STL's size suggests other units than millimetres (#676)
 - 2026-11-29: S15, 3D operations limited to selected shapes (#699, ADR-0099)
+- 2026-11-30: S10, waterline can finish shallow areas too (#700, ADR-0101)

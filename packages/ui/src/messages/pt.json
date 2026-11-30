@@ -914,7 +914,10 @@
       "shapes": "Cobre só a área do modelo cercada pelas formas fechadas, sem os furos dentro delas. O centro da ferramenta alcança as bordas da área, então ela corta além delas até o seu raio, mas nunca dentro do modelo."
     },
     "boundaryShapesTip": "Para usinar só uma parte do modelo, selecione formas fechadas em volta dela e escolha “{option}”.",
-    "finishBoundaryWaterline": "Os contornos de linha d’água seguem as paredes do modelo e ficam no contorno dele: a margem e todo o material só valem para passadas paralelas e em espiral.",
+    "finishBoundaryWaterline": "Os contornos de linha d’água seguem as paredes do modelo e ficam no contorno dele: a margem e todo o material só valem para passadas paralelas e em espiral, ou com “Dar acabamento às áreas pouco inclinadas” ativado.",
+    "fillShallow": "Dar acabamento às áreas pouco inclinadas",
+    "fillShallowHint": "Depois dos contornos, adiciona passadas em zigue-zague ao longo de X, separadas por um passo lateral, onde, em inclinações suaves e áreas planas, os contornos ficariam mais afastados.",
+    "noFillShallowHint": "Áreas planas entre contornos não são cortadas, e inclinações suaves também podem ficar sem corte.",
     "finishing": {
       "parallel": "Paralelo",
       "waterline": "Linha d’água",
@@ -922,7 +925,7 @@
     },
     "finishingHints": {
       "parallel": "Passadas retas em ângulo. Melhor em inclinações suaves; faces íngremes no sentido das passadas ficam ásperas.",
-      "waterline": "Contornos em altura constante, separados pela profundidade por passada, então faces íngremes recebem tantas passadas quanto as planas recebem poucas. Áreas planas entre contornos não são cortadas.",
+      "waterline": "Contornos em altura constante, separados pela profundidade por passada, então faces íngremes recebem tantas passadas quanto as planas recebem poucas.",
       "spiral": "Um único corte contínuo em espiral sobre o contorno do modelo, sem recuos."
     },
     "spiralStarts": {
