@@ -274,9 +274,6 @@ describe("programCuts", () => {
     );
     // M63 only switches an output, here the spindle's pin, and G0 Z5 finds Z again.
     expect(warnings).toEqual([]);
-    expect(programCuts(program("$HZ", "G0 X20"), STOCK).warnings).toEqual([
-      { line: 4, code: "unknownPosition", word: "$HZ" },
-    ]);
     // Homing Z keeps X and Y: once a move sets Z, feeds are followed again.
     expect(readError(program("$HZ", "G1 X20 F300"))).toEqual({ line: 5, reason: "unknownStart" });
     // A macro may move anywhere.
@@ -284,6 +281,61 @@ describe("programCuts", () => {
       line: 6,
       reason: "unknownStart",
     });
+  });
+
+  it("doesn't warn of an XY rapid while Z is where homing left it, clear of the stock", () => {
+    const toolChange = (...home: string[]) =>
+      programCuts(
+        program(
+          "M63 P1 (turn off pin 27)",
+          ...home,
+          "G0 X10 Y10 F2000 (move to probing location, match first location)",
+          "M0 (MSG change tool, probe)",
+          "G38.2 Z-110 F200 P0.5 (Probe set thickness)",
+          "G00 Z10.0000 F500 (Clearance)",
+          "M0 (MSG remove probe)",
+          "M62 P1 (turn on pin27)",
+          TOOL,
+          "G0 X30 Y30",
+          "G1 Z-1 F300",
+          "G1 X40",
+        ),
+        STOCK,
+      );
+    const homed = toolChange("$HZ");
+    expect(homed.warnings).toEqual([]);
+    expect(homed.cuts[1]?.segments).toHaveLength(3 * 6);
+    expect(homed.cuts[1]).toEqual(toolChange().cuts[1]);
+
+    const macro = "$LocalFS/Run=probe-xyz.nc";
+    const warnings = (...lines: string[]) => programCuts(program(...lines), STOCK).warnings;
+    const lost = (line: number, word: string) => ({ line, code: "unknownPosition", word });
+    for (const home of ["$HZ", "$H", "$hz"]) {
+      expect(warnings(home, "G0 X20 Y20")).toEqual([]);
+      // The rapid leaves the loss pending, for a move that comes down into the stock.
+      expect(warnings(home, "G0 X20 Y20", "G0 Z-2")).toEqual([lost(4, home)]);
+    }
+    // Homing Z settles where a macro left it; homing X doesn't, nor does it unsettle Z.
+    expect(warnings(macro, "$HZ", "G0 X20")).toEqual([]);
+    expect(warnings("$HZ", "$HX", "G0 X20")).toEqual([]);
+    expect(warnings(macro, "$HX", "G0 X20")).toEqual([lost(4, macro), lost(5, "$HX")]);
+    // Anything else that moves Z or loses it ends that.
+    for (const [line, word] of [
+      [macro, macro],
+      ["G38.2 Z-10 F50", "G38.2"],
+      ["G53 G0 Z-50", "G53"],
+      ["G10 L2 P1 Z-50", null],
+      ["G92 Z0", "G92"],
+      ["G55", "G55"],
+    ] as const) {
+      expect(warnings("$HZ", line, "G0 X20")).toEqual([
+        lost(4, "$HZ"),
+        ...(word ? [lost(5, word)] : []),
+      ]);
+    }
+    expect(warnings("$HZ", "G91 G0 Z-50", "G0 X20")).toEqual([lost(4, "$HZ")]);
+    // Z known again, then lost by a probe.
+    expect(warnings("$HZ", "G0 Z5", "G38.2 Z-10 F50", "G0 X20")).toEqual([lost(6, "G38.2")]);
   });
 
   it("doesn't warn of a lost position the post's rise and XY rapid find again above the stock", () => {
