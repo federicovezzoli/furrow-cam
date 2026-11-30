@@ -1,5 +1,11 @@
 # @furrow/web
 
+## 0.37.0
+
+### Patch Changes
+
+- Updated dependencies: @furrow/workspace@0.37.0, @furrow/document@0.32.0, @furrow/cam-core@0.30.0, @furrow/ui@0.13.0, @furrow/post@0.17.3
+
 ## 0.36.0
 
 ### Patch Changes

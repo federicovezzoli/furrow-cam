@@ -1,5 +1,17 @@
 # @furrow/workspace
 
+## 0.37.0
+
+### Minor Changes
+
+- 3D roughing and finishing can be limited to part of a model: select closed shapes, such as those from *Drawings from model*, and pick *Selected shapes* as what the operation clears or covers. The rest of the model can then be cut with pockets and profiles. ([#704](https://github.com/federicovezzoli/furrow-cam/pull/704))
+
+### Patch Changes
+
+- Shift-clicking rows in the Objects list no longer highlights their names. ([#705](https://github.com/federicovezzoli/furrow-cam/pull/705))
+- The simulator no longer shows the program's warnings twice: they are in the program panel while it is open, where they no longer hide the timeline's current operation and distance, and under the timeline while it is hidden. ([#706](https://github.com/federicovezzoli/furrow-cam/pull/706))
+- Updated dependencies: @furrow/document@0.32.0, @furrow/cam-core@0.30.0, @furrow/ui@0.13.0, @furrow/post@0.17.3
+
 ## 0.36.0
 
 ### Minor Changes

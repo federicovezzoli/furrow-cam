@@ -1,5 +1,11 @@
 # @furrow/document
 
+## 0.32.0
+
+### Minor Changes
+
+- 3D roughing and finishing can be limited to part of a model: select closed shapes, such as those from *Drawings from model*, and pick *Selected shapes* as what the operation clears or covers. The rest of the model can then be cut with pockets and profiles. ([#704](https://github.com/federicovezzoli/furrow-cam/pull/704))
+
 ## 0.31.0
 
 ### Minor Changes
