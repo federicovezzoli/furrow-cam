@@ -197,15 +197,37 @@ describe("addOperation", () => {
     const finish = addOperation(project, library, "relief_finish", {
       modelId: model.id,
       tool: { settings: { ...ballEndMill } },
-      settings: { strategy: { type: "waterline", stepDown: 0.5 }, stockToLeave: 0.1 },
+      settings: {
+        strategy: { type: "waterline", stepDown: 0.5, fillShallow: true },
+        stepOver: 15,
+        stockToLeave: 0.1,
+      },
     });
     expect(operation(rough)).toMatchObject({
       name: "3D rough 1",
       params: { modelId: model.id, stockToLeave: 0.5 },
     });
     expect(operation(finish)).toMatchObject({
-      params: { strategy: { type: "waterline", stepDown: 0.5 }, stockToLeave: 0.1 },
+      params: {
+        strategy: { type: "waterline", stepDown: 0.5, fillShallow: true },
+        stepOver: 15,
+        stockToLeave: 0.1,
+      },
     });
+    editOperation(project, library, finish, {
+      settings: { strategy: { type: "waterline", stepDown: 0.5, fillShallow: false } },
+    });
+    expect(operation(finish)).toMatchObject({
+      params: { strategy: { type: "waterline", stepDown: 0.5, fillShallow: false }, stepOver: 15 },
+    });
+    // Without `fillShallow`, which the schema requires, it's refused by name.
+    const before = document();
+    expect(() =>
+      editOperation(project, library, finish, {
+        settings: { strategy: { type: "waterline", stepDown: 0.5 } },
+      }),
+    ).toThrow(/needs fillShallow/);
+    expect(document()).toBe(before);
   });
 
   it("refuses a tool that can't cut the operation, with the app's message", () => {
