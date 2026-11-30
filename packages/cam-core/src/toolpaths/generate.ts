@@ -9,14 +9,15 @@ import {
   operationModelId,
   type ProfileOperation,
   type ProjectDocument,
+  type RoughingBoundary,
   type Shape,
   stockPins,
   type TouchOffDisc,
   toolProblem,
 } from "@furrow/document";
 import { type Rect, shapesBounds } from "../geometry/bounds";
-import { intersection, offset, type Polygon } from "../geometry/clipper";
-import { boxRect, type PlacedModel, placedModelBox } from "../scene/model";
+import type { Polygon } from "../geometry/clipper";
+import { boxRect, placedModelBox } from "../scene/model";
 import {
   drillTargets,
   type Flip,
@@ -37,7 +38,7 @@ import type { ToolpathMessage } from "./messages";
 import type { ProfileOutline } from "./pocket/open-sides";
 import { pocketToolpath } from "./pocket/pocket";
 import { profileToolpath } from "./profile";
-import { NO_SHAPES_AREA_WARNING, shapesArea } from "./relief/area";
+import { canCutFree, NO_SHAPES_AREA_WARNING, reachesFootprint, shapesArea } from "./relief/area";
 import {
   type Cache,
   createCache,
@@ -95,15 +96,23 @@ export type ToolpathInput = {
   /**
    * Whether a 3D operation's tool reaches another visible model (#596),
    * which it cuts without following; `false` for every other operation. A
-   * flag, not the models, so moving another model recomputes nothing.
+   * flag, not the models, so moving another model recomputes nothing. Within
+   * shapes, `nearModels` says instead.
    */
   reachesOther: boolean;
   /**
-   * Whether a 3D operation frees its model from the stock round it with no
-   * holding tab to keep it (ADR-0063, ADR-0086), which it warns about;
-   * `false` for every other operation.
+   * For a 3D operation within shapes (ADR-0099), the footprints, in its
+   * side's stock coordinates, of the models it might reach: whether it does
+   * takes too long to find outside the worker. Empty for every other operation.
    */
-  loose: boolean;
+  nearModels: Rect[];
+  /**
+   * Where a 3D operation frees its model from the stock round it with no
+   * holding tab to keep it (ADR-0063, ADR-0086), which it warns about: the
+   * part of the stock the model's outline covers, in this side's stock
+   * coordinates. `null` where it doesn't, and for every other operation.
+   */
+  loose: Rect | null;
   /**
    * For an inside pocket that clears past its open sides, the shapes near it
    * that the enabled outside profiles on its side of the stock cut around
@@ -197,6 +206,8 @@ export function toolpathInputs(
     const bottom = operation.stockSide === "bottom";
     const flip: Flip | null = twoSided && bottom ? { ...size, axis: twoSided.flipAxis } : null;
     const targeted = targetedShapes(shapes, operation.targets);
+    const near = modelsNear(doc, operation, flip, stock);
+    const withinShapes = reliefBoundary(operation)?.type === "shapes";
     const input: ToolpathInput = {
       ...(operation.type === "drill"
         ? drillTargets(operation, targeted, doc.stock)
@@ -222,8 +233,9 @@ export function toolpathInputs(
       parting: sided && (bottom ? sided.partingDepth - doc.stock.thickness : -sided.partingDepth),
       flip,
       tabs: modelId === null ? null : bottom && twoSided ? tabs.bottom : tabs.top,
-      reachesOther: reachesOtherModel(doc, operation, targeted, flip, stock),
-      loose: comesLoose(doc.stock, models.get(modelId ?? ""), bottom, strips),
+      reachesOther: !withinShapes && near.length > 0,
+      nearModels: withinShapes ? near : [],
+      loose: comesLoose(doc.stock, models.get(modelId ?? ""), bottom, flip, strips),
       outlines: profileOutlines(operation, targeted, profiles, thickness),
       safeZ,
       entryClearance,
@@ -308,38 +320,38 @@ function profileOutlines(
   });
 }
 
+/** What 3D `operation` covers, `null` for a 2D one. */
+function reliefBoundary(operation: Operation): RoughingBoundary | null {
+  if (operation.type === "relief_finish") return finishingBoundary(operation.params);
+  return operation.type === "relief_rough" ? operation.params.boundary : null;
+}
+
 /**
- * Whether the tool of 3D `operation`, its centre within its boundary
- * (`roughingArea`), reaches the footprint of another visible model on its
- * side (#596, ADR-0085). Only its own model is machined, so it cuts into
- * that one without following it.
+ * The footprints of the other visible models the tool of 3D `operation`, its
+ * centre within its boundary (`roughingArea`), reaches on its side (#596,
+ * ADR-0085). Only its own model is machined, so it cuts into them without
+ * following them. Within shapes, those it reaches from the model's outline,
+ * which the shapes stay within.
  */
-function reachesOtherModel(
+function modelsNear(
   doc: ProjectDocument,
   operation: Operation,
-  targeted: Shape[],
   flip: Flip | null,
   stock: Rect,
-): boolean {
-  if (operation.type !== "relief_rough" && operation.type !== "relief_finish") return false;
-  const { modelId } = operation.params;
+): Rect[] {
+  const boundary = reliefBoundary(operation);
+  const modelId = operationModelId(operation);
   const model = doc.models.find(({ id }) => id === modelId);
-  if (!model) return false;
-  const boundary =
-    operation.type === "relief_finish"
-      ? finishingBoundary(operation.params)
-      : operation.params.boundary;
+  if (!boundary || !model) return [];
   const radius = operation.tool.diameter / 2;
-  const view = modelView(model, flip);
-  // Shapes stay within the model's outline: only a model near it needs them.
   const covered = roughingArea(
     boundary.type === "shapes" ? { type: "model" } : boundary,
-    view,
+    modelView(model, flip),
     stock,
     radius,
   );
-  if (!covered) return false;
-  const near = doc.models.flatMap((other) => {
+  if (!covered) return [];
+  return doc.models.flatMap((other) => {
     if (other.id === modelId || other.hidden) return [];
     const rect = boxRect(modelView(other, flip).box);
     const reached = ([0, 1] as const).every(
@@ -347,36 +359,38 @@ function reachesOtherModel(
     );
     return reached ? [rect] : [];
   });
-  if (boundary.type !== "shapes" || near.length === 0) return near.length > 0;
-  const { rings } = shapesArea(flip ? flipShapes(targeted, flip) : targeted, boxRect(view.box));
-  const swept = offset(rings, radius);
-  return near.some(({ min, max }) => {
-    const footprint: Polygon = [min, [max[0], min[1]], max, [min[0], max[1]]];
-    return intersection(swept, [footprint]).length > 0;
-  });
 }
 
 /**
- * Whether a 3D operation on `model` frees it from the stock round it with no
+ * Where a 3D operation on `model` frees it from the stock round it with no
  * holding tab on it (ADR-0063, ADR-0086): two-sided, on the bottom side;
  * one-sided, when the model reaches the stock bottom and there is stock
- * round it to come loose from.
+ * round it to come loose from. `null` where it doesn't
+ * (`ToolpathInput.loose`).
  */
 function comesLoose(
   stock: ProjectDocument["stock"],
-  model: (PlacedModel & { id: string }) | undefined,
+  model: Model | undefined,
   bottom: boolean,
+  flip: Flip | null,
   strips: readonly HoldingTabStrip[],
-): boolean {
-  if (!model || strips.some(({ modelId }) => modelId === model.id)) return false;
-  if (stock.twoSided) return bottom;
+): Rect | null {
+  if (!model || strips.some(({ modelId }) => modelId === model.id)) return null;
   const { min, max } = placedModelBox(model);
   const fillsStock =
     min[0] <= RELIEF_TOLERANCE &&
     min[1] <= RELIEF_TOLERANCE &&
     max[0] >= stock.width - RELIEF_TOLERANCE &&
     max[1] >= stock.height - RELIEF_TOLERANCE;
-  return min[2] <= RELIEF_TOLERANCE - stock.thickness && !fillsStock;
+  const frees = stock.twoSided
+    ? bottom
+    : min[2] <= RELIEF_TOLERANCE - stock.thickness && !fillsStock;
+  if (!frees) return null;
+  const rect = boxRect(modelView(model, flip).box);
+  return {
+    min: [Math.max(rect.min[0], 0), Math.max(rect.min[1], 0)],
+    max: [Math.min(rect.max[0], stock.width), Math.min(rect.max[1], stock.height)],
+  };
 }
 
 /**
@@ -420,6 +434,7 @@ function ownKey({
   flip,
   tabs,
   reachesOther,
+  nearModels,
   loose,
   outlines,
   safeZ,
@@ -439,6 +454,7 @@ function ownKey({
     flip,
     tabs,
     reachesOther,
+    nearModels,
     loose,
     outlines.map((outline) => [outline.opens, outline.shapes.map((shape) => shape.paths)]),
     safeZ,
@@ -690,6 +706,7 @@ function* operationSteps(
     flip,
     tabs,
     reachesOther,
+    nearModels,
     loose,
     outlines,
     before,
@@ -749,19 +766,24 @@ function* operationSteps(
       const positions = mesh?.(model.sha256);
       if (!positions) throw new MissingMeshError(model.sha256);
       const warnings: ToolpathMessage[] = [];
-      if (loose) warnings.push({ code: "toolpath.noHoldingTabs" });
-      const boundary =
-        operation.type === "relief_finish"
-          ? finishingBoundary(operation.params)
-          : operation.params.boundary;
-      if (parting !== null && boundary.type === "stock") {
+      const boundary = reliefBoundary(operation);
+      const radius = operation.tool.diameter / 2;
+      let rings: Polygon[] = [];
+      let area: ReturnType<typeof shapesArea> | null = null;
+      if (boundary?.type === "shapes") {
+        area = shapesArea(shapes, boxRect(modelView(model, flip, parting).box));
+        rings = area.rings;
+      }
+      if (loose && (!area || canCutFree(rings, radius, loose))) {
+        warnings.push({ code: "toolpath.noHoldingTabs" });
+      }
+      if (parting !== null && boundary?.type === "stock") {
         warnings.push({ code: "toolpath.stockBoundaryTwoSided" });
       }
-      if (reachesOther) warnings.push({ code: "toolpath.reachesOtherModel" });
-      let rings: Polygon[] = [];
-      if (boundary.type === "shapes") {
-        const area = shapesArea(shapes, boxRect(modelView(model, flip, parting).box));
-        rings = area.rings;
+      if (reachesOther || nearModels.some((other) => reachesFootprint(rings, radius, other))) {
+        warnings.push({ code: "toolpath.reachesOtherModel" });
+      }
+      if (area) {
         warnings.push(...area.warnings);
         // Before the operations ahead of a rest one are computed for nothing.
         if (rings.length === 0) {

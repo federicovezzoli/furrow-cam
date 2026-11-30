@@ -1,7 +1,14 @@
 import type { Point, Shape } from "@furrow/document";
 import type { Rect } from "../../geometry/bounds";
 import { DRILL_DIAMETER_TOLERANCE } from "../../geometry/circle";
-import { clipToRect, type Polygon, union } from "../../geometry/clipper";
+import {
+  clipToRect,
+  intersection,
+  offset,
+  type Polygon,
+  signedArea,
+  union,
+} from "../../geometry/clipper";
 import { DEFAULT_CHORD_TOLERANCE, flattenPath } from "../../geometry/flatten";
 import type { ToolpathMessage } from "../messages";
 import { distanceToSegment } from "../passes";
@@ -63,6 +70,75 @@ export function ringsRect(rings: readonly Polygon[]): Rect | null {
     }
   }
   return rect;
+}
+
+/** Whether a tool of `radius`, its centre in the area of `rings`, reaches `footprint`. */
+export function reachesFootprint(
+  rings: readonly Polygon[],
+  radius: number,
+  { min, max }: Rect,
+): boolean {
+  // Growing the footprint instead of a detailed area is much quicker.
+  const reach = offset([[min, [max[0], min[1]], max, [min[0], max[1]]]], radius);
+  return intersection([...rings], reach).length > 0;
+}
+
+/**
+ * Whether a tool of `radius`, its centre in the area of `rings`, can cut
+ * something free: it reaches the edge of `around`, or goes all the way round
+ * something inside it. Otherwise what it leaves stays in one piece.
+ */
+export function canCutFree(rings: readonly Polygon[], radius: number, around: Rect): boolean {
+  const rect = ringsRect(rings);
+  if (!rect) return false;
+  const reach = radius + ON_EDGE;
+  const reachesEdge = ([0, 1] as const).some(
+    (i) => rect.min[i] - reach <= around.min[i] || rect.max[i] + reach >= around.max[i],
+  );
+  // shortcut: seconds in the worker on a wavy outline of 20,000 points,
+  // simplify the rings first if drawings get that detailed.
+  return reachesEdge || offset([...rings], radius).some((ring) => signedArea(ring) < 0);
+}
+
+/** Points along a closed ring, its corners among them. */
+export type RingSamples = {
+  points: Point[];
+  /** How far along the ring each point is, and the first again at its end. */
+  along: number[];
+  /** Which points are corners: the way between two is straight. */
+  corners: number[];
+};
+
+/** Points along `ring`, at most `spacing` apart. */
+export function ringSamples(ring: Polygon, spacing: number): RingSamples {
+  const points: Point[] = [];
+  const along: number[] = [];
+  const corners: number[] = [];
+  let length = 0;
+  for (const [i, a] of ring.entries()) {
+    const b = ring[(i + 1) % ring.length] as Point;
+    const side = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const steps = Math.max(1, Math.ceil(side / spacing));
+    corners.push(points.length);
+    for (let k = 0; k < steps; k++) {
+      points.push([a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps]);
+      along.push(length + (side * k) / steps);
+    }
+    length += side;
+  }
+  along.push(length);
+  return { points, along, corners };
+}
+
+/**
+ * Samples `first` and `last` of a ring, numbered on past its end, and the
+ * corners between them: the way from each to the next is straight.
+ */
+export function ringStops({ points, corners }: RingSamples, first: number, last: number): number[] {
+  const between = [...corners, ...corners.map((i) => i + points.length)].filter(
+    (i) => i > first && i < last,
+  );
+  return [first, ...between, last];
 }
 
 type Edge = { a: Point; b: Point };
@@ -162,7 +238,8 @@ export class CentreArea {
     const band = (y: number) => Math.floor((y - this.low) / this.bandHeight);
     const first = Math.max(0, band(Math.min(y0, y1) - ON_EDGE));
     const last = Math.min(this.bands.length - 1, band(Math.max(y0, y1) + ON_EDGE));
-    return this.bands.slice(first, last + 1);
+    // A negative end would count from the last band.
+    return this.bands.slice(first, Math.max(0, last + 1));
   }
 }
 
