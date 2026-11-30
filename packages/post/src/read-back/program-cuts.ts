@@ -129,9 +129,10 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
   /** What lost the position since it was last known: warned of only if it matters. */
   let losses: ProgramWarning[] = [];
   /**
-   * Z is unknown, but only because it was homed. Homing is taken to go up,
-   * clear of the stock, as on most routers; on a machine that homes Z towards
-   * the bed, an XY rapid straight after it isn't warned of.
+   * Z is unknown, but only because it was homed. `$H` is taken to home Z too,
+   * and Z to home upwards, clear of the stock, as on most routers; on a machine
+   * where either isn't so, an XY rapid after homing isn't warned of, even if
+   * the tool is still in the stock.
    */
   let homedZ = false;
   let motion: 0 | 1 | 2 | 3 | null = null;
