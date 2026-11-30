@@ -602,6 +602,7 @@
       "flatBottomEndMill": "Düz tabanı yalnızca düz uçlu parmak frezeler temizler",
       "onlyVBitsVCarve": "V oymayı yalnızca V uçlar yapar",
       "modelNotShapes": "Şekilleri değil, bir modeli işler",
+      "boundaryNeedsShapes": "Modelin işlenecek bölümünün etrafındaki kapalı yolları seçin",
       "peelStart": "Soyma merkezden veya dış duvardan başlar",
       "drillsCantCutSideways": "Matkap uçları yanlamasına kesemez: bir parmak freze veya V uç seçin.",
       "pinsTopOnly": "Konumlama pimlerini yalnızca şekil içermeyen bir üst yüz delme işlemi delebilir"
@@ -705,6 +706,7 @@
       "skippedPoints": "{count, plural, one {# nokta} other {# nokta}} atlandı: bunun yerine delin.",
       "skippedOpenProfile": "{count, plural, one {# açık yol} other {# açık yol}} atlandı: iç ve dış kesimler kapalı yollar gerektirir.",
       "skippedOpenPocket": "{count, plural, one {# açık yol} other {# açık yol}} atlandı: cepler kapalı yollar gerektirir.",
+      "skippedOpenBoundary": "{count, plural, one {# açık yol} other {# açık yol}} atlandı: işlenecek alan kapalı yollar gerektirir.",
       "skippedOpenVCarve": "{count, plural, one {# açık yol} other {# açık yol}} atlandı: V oyma kapalı yollar gerektirir.",
       "skippedSmallCircles": "Takımdan küçük {count, plural, one {# çember} other {# çember}} atlandı.",
       "skippedSmallPaths": "Takım için çok küçük olan {count, plural, other {# kapalı yol}} atlandı.",
@@ -735,6 +737,7 @@
       "restCoarsened": "Alan, kalan ham malzemeyi tam çözünürlükte simüle etmek için çok büyük: {size, number} mm hücrelerle simüle edilir; bu nedenle önceki işlemlerin bıraktığı {width, number} mm’den dar malzeme tam derinlikte kesilebilir.",
       "roughNothing": "Bırakılacak pay tüm modeli kaplıyor: kaba işlenecek bir şey yok.",
       "marginOffStock": "Modelin etrafındaki kenar payı ham malzemenin üzerinde değil: işlenecek bir şey yok.",
+      "boundaryEmpty": "Şekiller modelin hiçbir bölümünü çevrelemiyor: işlenecek bir şey yok.",
       "restOperationFailed": "“{operation}” başarısız oldu; bu nedenle keseceği malzeme kalmış kabul edilir.",
       "noLocatingPins": "Projede delinecek konumlama pimi yok.",
       "pinsOffStock": "Bir konumlama pimi ham malzemenin dışında.",
@@ -895,18 +898,22 @@
     "boundaries": {
       "model": "Model",
       "margin": "Model ve kenar payı",
-      "stock": "Tüm ham malzeme"
+      "stock": "Tüm ham malzeme",
+      "shapes": "Seçili şekiller"
     },
     "boundaryHints": {
       "model": "Takımın merkezi modelin dış hattının kenarlarına ulaşır.",
       "margin": "Modelin dış hattı çevresinde bu genişlikte bir çerçeveyi (en az takım yarıçapı kadar) temizler ve takımı bunun içinde tutar: ötesindeki ham malzeme üstü, takım değişiminden sonra Z’yi sıfırlamak için bırakılır.",
-      "stock": "Takımın merkezi ham malzemenin kenarlarına ulaşır: modelin çevresindeki her şey tabanına kadar temizlenir."
+      "stock": "Takımın merkezi ham malzemenin kenarlarına ulaşır: modelin çevresindeki her şey tabanına kadar temizlenir.",
+      "shapes": "Yalnızca kapalı şekillerin modelde çevrelediği alanı kapsar, içlerindeki delikler hariç. Takımın merkezi alanın kenarlarına ulaşır; takım bu yüzden kenarların yarıçapı kadar ötesini de keser, ama asla modelin içine girmez."
     },
     "finishBoundaryHints": {
       "model": "Takımın merkezi modelin dış hattının kenarlarına ulaşır.",
       "margin": "Modelin dış hattı çevresinde bu genişlikte bir çerçeveyi de (en az takım yarıçapı kadar) modelin tabanına, çift taraflı projede ise ayırma düzlemine kadar ince işler ve takımı bunun içinde tutar; aynı kenar payıyla kaba işlemedeki gibi.",
-      "stock": "Takımın merkezi ham malzemenin kenarlarına ulaşır: modelin çevresindeki her şey tabanına, çift taraflı projede ise ayırma düzlemine kadar ince işlenir."
+      "stock": "Takımın merkezi ham malzemenin kenarlarına ulaşır: modelin çevresindeki her şey tabanına, çift taraflı projede ise ayırma düzlemine kadar ince işlenir.",
+      "shapes": "Yalnızca kapalı şekillerin modelde çevrelediği alanı kapsar, içlerindeki delikler hariç. Takımın merkezi alanın kenarlarına ulaşır; takım bu yüzden kenarların yarıçapı kadar ötesini de keser, ama asla modelin içine girmez."
     },
+    "boundaryShapesTip": "Modelin yalnızca bir bölümünü işlemek için etrafındaki kapalı şekilleri seçin, ardından “{option}” seçeneğini belirleyin.",
     "finishBoundaryWaterline": "Su hattı konturları modelin duvarlarını izler ve dış hattında kalır: kenar payı ve tüm ham malzeme yalnızca paralel ve spiral pasolar için geçerlidir.",
     "finishing": {
       "parallel": "Paralel",
@@ -932,8 +939,8 @@
     "asPicked": "{name} (seçildiği haliyle)",
     "newBit": "Yeni uç…",
     "shapes": "Şekiller",
-    "cutInstead": "Bunun yerine şunu kes: {targets}",
-    "selectToCut": "Bunun yerine kesmek için şekil veya yol seçin",
+    "cutInstead": "Bunun yerine şunu kullan: {targets}",
+    "selectToCut": "Bunun yerine kullanmak için şekil veya yol seçin",
     "useSelected": "Seçileni kullan",
     "unnamedShape": "Adsız şekil",
     "pathsOf": "{count}/{total} yol",
@@ -1132,7 +1139,7 @@
     "untitled": "Çizim",
     "shape": "Şekil {n}",
     "path": "Yol {n}",
-    "targeted": "Seçili işlem tarafından kesilir",
+    "targeted": "Seçili işlem tarafından kullanılır",
     "show": "{name} göster",
     "hide": "{name} gizle",
     "lock": "{name} kilitle",

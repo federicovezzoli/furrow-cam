@@ -602,6 +602,7 @@
       "flatBottomEndMill": "Solo las fresas planas vacían un fondo plano",
       "onlyVBitsVCarve": "Solo las fresas en V tallan en V",
       "modelNotShapes": "Mecaniza un modelo, no formas",
+      "boundaryNeedsShapes": "Selecciona trazados cerrados alrededor de la parte del modelo que quieres mecanizar",
       "peelStart": "El pelado empieza desde el centro o desde la pared exterior",
       "drillsCantCutSideways": "Las brocas no pueden cortar lateralmente: elige una fresa plana o una fresa en V.",
       "pinsTopOnly": "Solo un taladrado de la cara superior sin formas puede taladrar los pasadores de referencia"
@@ -705,6 +706,7 @@
       "skippedPoints": "{count, plural, one {Se ha omitido # punto} other {Se han omitido # puntos}}: taládralos en su lugar.",
       "skippedOpenProfile": "{count, plural, one {Se ha omitido # trazado abierto} other {Se han omitido # trazados abiertos}}: los cortes interiores y exteriores necesitan trazados cerrados.",
       "skippedOpenPocket": "{count, plural, one {Se ha omitido # trazado abierto} other {Se han omitido # trazados abiertos}}: los vaciados necesitan trazados cerrados.",
+      "skippedOpenBoundary": "{count, plural, one {Se ha omitido # trazado abierto} other {Se han omitido # trazados abiertos}}: el área que se mecaniza necesita trazados cerrados.",
       "skippedOpenVCarve": "{count, plural, one {Se ha omitido # trazado abierto} other {Se han omitido # trazados abiertos}}: el tallado en V necesita trazados cerrados.",
       "skippedSmallCircles": "{count, plural, one {Se ha omitido # círculo más pequeño} other {Se han omitido # círculos más pequeños}} que la herramienta.",
       "skippedSmallPaths": "Se {count, plural, one {omitió # trayecto cerrado demasiado pequeño} other {omitieron # trayectos cerrados demasiado pequeños}} para la herramienta.",
@@ -735,6 +737,7 @@
       "restCoarsened": "El área es demasiado grande para simular el material restante a resolución completa: se simula con celdas de {size, number} mm, así que el material de menos de {width, number} mm que dejaron las operaciones anteriores puede cortarse a profundidad completa.",
       "roughNothing": "El material a dejar cubre todo el modelo: no hay nada que desbastar.",
       "marginOffStock": "El margen alrededor del modelo no está sobre el material: no hay nada que mecanizar.",
+      "boundaryEmpty": "Las formas no encierran ninguna parte del modelo: no hay nada que mecanizar.",
       "restOperationFailed": "“{operation}” ha fallado, así que el material que cortaría se considera restante.",
       "noLocatingPins": "El proyecto no tiene pasadores de referencia que taladrar.",
       "pinsOffStock": "Un pasador de referencia está fuera del material.",
@@ -895,18 +898,22 @@
     "boundaries": {
       "model": "Modelo",
       "margin": "Modelo y margen",
-      "stock": "Todo el material"
+      "stock": "Todo el material",
+      "shapes": "Formas seleccionadas"
     },
     "boundaryHints": {
       "model": "El centro de la herramienta llega a los bordes del contorno del modelo.",
       "margin": "Vacía un marco de este ancho alrededor del contorno del modelo (al menos el radio de la herramienta), con la herramienta dentro de él: la superficie del material más allá queda para poner Z a cero tras un cambio de herramienta.",
-      "stock": "El centro de la herramienta llega a los bordes del material: todo lo que rodea al modelo se vacía hasta su fondo."
+      "stock": "El centro de la herramienta llega a los bordes del material: todo lo que rodea al modelo se vacía hasta su fondo.",
+      "shapes": "Cubre solo el área del modelo que encierran las formas cerradas, sin los huecos de su interior. El centro de la herramienta llega a los bordes del área, así que corta más allá de ellos hasta su radio, pero nunca dentro del modelo."
     },
     "finishBoundaryHints": {
       "model": "El centro de la herramienta llega a los bordes del contorno del modelo.",
       "margin": "También acaba un marco de este ancho alrededor del contorno del modelo (al menos el radio de la herramienta) hasta el fondo del modelo, o hasta el plano de separación en un proyecto a dos caras, con la herramienta dentro de él, como el desbaste con el mismo margen.",
-      "stock": "El centro de la herramienta llega a los bordes del material: todo lo que rodea al modelo se acaba hasta su fondo, o hasta el plano de separación en un proyecto a dos caras."
+      "stock": "El centro de la herramienta llega a los bordes del material: todo lo que rodea al modelo se acaba hasta su fondo, o hasta el plano de separación en un proyecto a dos caras.",
+      "shapes": "Cubre solo el área del modelo que encierran las formas cerradas, sin los huecos de su interior. El centro de la herramienta llega a los bordes del área, así que corta más allá de ellos hasta su radio, pero nunca dentro del modelo."
     },
+    "boundaryShapesTip": "Para mecanizar solo una parte del modelo, selecciona formas cerradas a su alrededor y elige «{option}».",
     "finishBoundaryWaterline": "Los contornos de nivel siguen las paredes del modelo y se quedan en su contorno: el margen y todo el material solo se aplican a las pasadas paralelas y en espiral.",
     "finishing": {
       "parallel": "Paralelo",
@@ -932,8 +939,8 @@
     "asPicked": "{name} (tal como se eligió)",
     "newBit": "Nueva fresa…",
     "shapes": "Formas",
-    "cutInstead": "Cortar {targets} en su lugar",
-    "selectToCut": "Selecciona formas o trazados para cortarlos en su lugar",
+    "cutInstead": "Usar {targets} en su lugar",
+    "selectToCut": "Selecciona formas o trazados para usarlos en su lugar",
     "useSelected": "Usar selección",
     "unnamedShape": "Forma sin nombre",
     "pathsOf": "{count} de {total} trazados",
@@ -1132,7 +1139,7 @@
     "untitled": "Dibujo",
     "shape": "Forma {n}",
     "path": "Trazado {n}",
-    "targeted": "Lo corta la operación seleccionada",
+    "targeted": "Lo usa la operación seleccionada",
     "show": "Mostrar {name}",
     "hide": "Ocultar {name}",
     "lock": "Bloquear {name}",

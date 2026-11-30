@@ -602,6 +602,7 @@
       "flatBottomEndMill": "Seules les fraises droites à bout plat dégagent un fond plat",
       "onlyVBitsVCarve": "Seules les fraises en V gravent en V",
       "modelNotShapes": "Usine un modèle, pas des formes",
+      "boundaryNeedsShapes": "Sélectionnez des tracés fermés autour de la partie du modèle à usiner",
       "peelStart": "L'usinage en spirale part du centre ou de la paroi extérieure",
       "drillsCantCutSideways": "Les forets ne coupent pas latéralement : choisissez une fraise droite ou une fraise en V.",
       "pinsTopOnly": "Seul un perçage de la face du dessus, sans formes, peut percer les pions de centrage"
@@ -705,6 +706,7 @@
       "skippedPoints": "{count, plural, one {# point ignoré} other {# points ignorés}} : percez-les plutôt.",
       "skippedOpenProfile": "{count, plural, one {# tracé ouvert ignoré} other {# tracés ouverts ignorés}} : les coupes intérieures et extérieures demandent des tracés fermés.",
       "skippedOpenPocket": "{count, plural, one {# tracé ouvert ignoré} other {# tracés ouverts ignorés}} : les poches demandent des tracés fermés.",
+      "skippedOpenBoundary": "{count, plural, one {# tracé ouvert ignoré} other {# tracés ouverts ignorés}} : la zone à usiner demande des tracés fermés.",
       "skippedOpenVCarve": "{count, plural, one {# tracé ouvert ignoré} other {# tracés ouverts ignorés}} : la gravure en V demande des tracés fermés.",
       "skippedSmallCircles": "{count, plural, one {# cercle plus petit} other {# cercles plus petits}} que l'outil {count, plural, one {ignoré} other {ignorés}}.",
       "skippedSmallPaths": "{count, plural, one {# tracé fermé ignoré, trop petit} other {# tracés fermés ignorés, trop petits}} pour l'outil.",
@@ -735,6 +737,7 @@
       "restCoarsened": "La zone est trop grande pour simuler la matière restante à pleine résolution : elle est simulée avec des cellules de {size, number} mm, donc la matière plus étroite que {width, number} mm laissée par les opérations précédentes peut être coupée à pleine profondeur.",
       "roughNothing": "La surépaisseur à laisser couvre tout le modèle : il n'y a rien à ébaucher.",
       "marginOffStock": "La marge autour du modèle n'est pas sur le brut : il n'y a rien à usiner.",
+      "boundaryEmpty": "Les formes n'entourent aucune partie du modèle : il n'y a rien à usiner.",
       "restOperationFailed": "« {operation} » a échoué, donc la matière qu'elle aurait coupée est considérée comme restante.",
       "noLocatingPins": "Le projet n'a pas de pions de centrage à percer.",
       "pinsOffStock": "Un pion de centrage est hors du brut.",
@@ -895,18 +898,22 @@
     "boundaries": {
       "model": "Modèle",
       "margin": "Modèle et marge",
-      "stock": "Tout le brut"
+      "stock": "Tout le brut",
+      "shapes": "Formes sélectionnées"
     },
     "boundaryHints": {
       "model": "Le centre de l’outil atteint les bords du contour du modèle.",
       "margin": "Dégage un cadre de cette largeur autour du contour du modèle (au moins le rayon de l’outil), en gardant l’outil à l’intérieur : le dessus du brut au-delà reste pour la mise à zéro de Z après un changement d’outil.",
-      "stock": "Le centre de l’outil atteint les bords du brut : tout ce qui entoure le modèle est dégagé jusqu’au fond."
+      "stock": "Le centre de l’outil atteint les bords du brut : tout ce qui entoure le modèle est dégagé jusqu’au fond.",
+      "shapes": "Couvre seulement la zone du modèle entourée par les formes fermées, sans les trous à l'intérieur. Le centre de l'outil atteint les bords de la zone : l'outil coupe donc au-delà, jusqu'à son rayon, mais jamais dans le modèle."
     },
     "finishBoundaryHints": {
       "model": "Le centre de l'outil atteint les bords du contour du modèle.",
       "margin": "Finit aussi un cadre de cette largeur autour du contour du modèle (au moins le rayon de l'outil) jusqu'au fond du modèle, ou au plan de joint dans un projet à deux faces, en gardant l'outil à l'intérieur, comme l'ébauche avec la même marge.",
-      "stock": "Le centre de l'outil atteint les bords du brut : tout autour du modèle est fini jusqu'à son fond, ou au plan de joint dans un projet à deux faces."
+      "stock": "Le centre de l'outil atteint les bords du brut : tout autour du modèle est fini jusqu'à son fond, ou au plan de joint dans un projet à deux faces.",
+      "shapes": "Couvre seulement la zone du modèle entourée par les formes fermées, sans les trous à l'intérieur. Le centre de l'outil atteint les bords de la zone : l'outil coupe donc au-delà, jusqu'à son rayon, mais jamais dans le modèle."
     },
+    "boundaryShapesTip": "Pour n'usiner qu'une partie du modèle, sélectionnez des formes fermées autour d'elle, puis choisissez « {option} ».",
     "finishBoundaryWaterline": "Les contours à Z constant suivent les parois du modèle et restent sur son contour : la marge et tout le brut ne s'appliquent qu'aux passes parallèles et en spirale.",
     "finishing": {
       "parallel": "Parallèle",
@@ -932,8 +939,8 @@
     "asPicked": "{name} (telle que choisie)",
     "newBit": "Nouvelle fraise…",
     "shapes": "Formes",
-    "cutInstead": "Couper plutôt : {targets}",
-    "selectToCut": "Sélectionnez des formes ou des tracés pour les couper à la place",
+    "cutInstead": "Utiliser plutôt : {targets}",
+    "selectToCut": "Sélectionnez des formes ou des tracés pour les utiliser à la place",
     "useSelected": "Utiliser la sélection",
     "unnamedShape": "Forme sans nom",
     "pathsOf": "{count} tracés sur {total}",
@@ -1132,7 +1139,7 @@
     "untitled": "Dessin",
     "shape": "Forme {n}",
     "path": "Tracé {n}",
-    "targeted": "Coupé par l’opération sélectionnée",
+    "targeted": "Utilisé par l’opération sélectionnée",
     "show": "Afficher {name}",
     "hide": "Masquer {name}",
     "lock": "Verrouiller {name}",

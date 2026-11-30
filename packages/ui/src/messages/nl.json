@@ -602,6 +602,7 @@
       "flatBottomEndMill": "Alleen platte vingerfrezen maken een vlakke bodem",
       "onlyVBitsVCarve": "Alleen V-frezen kunnen V-carven",
       "modelNotShapes": "Bewerkt een model, geen vormen",
+      "boundaryNeedsShapes": "Selecteer gesloten paden rond het deel van het model dat je wilt bewerken",
       "peelStart": "Afpellen begint vanuit het midden of vanaf de buitenwand",
       "drillsCantCutSideways": "Boren kunnen niet zijdelings snijden: kies een vingerfrees of een V-frees.",
       "pinsTopOnly": "Alleen een boorbewerking aan de bovenkant zonder vormen kan de paspennen boren"
@@ -705,6 +706,7 @@
       "skippedPoints": "{count, plural, one {# punt} other {# punten}} overgeslagen: boor ze in plaats daarvan.",
       "skippedOpenProfile": "{count, plural, one {# open pad} other {# open paden}} overgeslagen: binnen- en buitencontouren hebben gesloten paden nodig.",
       "skippedOpenPocket": "{count, plural, one {# open pad} other {# open paden}} overgeslagen: uitsparingen hebben gesloten paden nodig.",
+      "skippedOpenBoundary": "{count, plural, one {# open pad} other {# open paden}} overgeslagen: het te bewerken gebied heeft gesloten paden nodig.",
       "skippedOpenVCarve": "{count, plural, one {# open pad} other {# open paden}} overgeslagen: V-carven heeft gesloten paden nodig.",
       "skippedSmallCircles": "{count, plural, one {# cirkel} other {# cirkels}} kleiner dan het gereedschap overgeslagen.",
       "skippedSmallPaths": "{count, plural, one {# gesloten pad} other {# gesloten paden}} overgeslagen, te klein voor het gereedschap.",
@@ -735,6 +737,7 @@
       "restCoarsened": "Het gebied is te groot om het resterende materiaal op volle resolutie te simuleren: het wordt gesimuleerd met cellen van {size, number} mm, dus materiaal smaller dan {width, number} mm dat de voorgaande bewerkingen lieten staan, kan op volle diepte worden gefreesd.",
       "roughNothing": "De toemaat bedekt het hele model: er valt niets voor te frezen.",
       "marginOffStock": "De marge rond het model ligt niet op het materiaal: er valt niets te bewerken.",
+      "boundaryEmpty": "De vormen omsluiten geen deel van het model: er valt niets te bewerken.",
       "restOperationFailed": "“{operation}” is mislukt, dus het materiaal dat deze bewerking zou wegnemen, wordt als resterend beschouwd.",
       "noLocatingPins": "Het project heeft geen paspennen om te boren.",
       "pinsOffStock": "Een paspen ligt buiten het materiaal.",
@@ -895,18 +898,22 @@
     "boundaries": {
       "model": "Model",
       "margin": "Model en marge",
-      "stock": "Hele materiaal"
+      "stock": "Hele materiaal",
+      "shapes": "Geselecteerde vormen"
     },
     "boundaryHints": {
       "model": "Het midden van het gereedschap bereikt de randen van de omtrek van het model.",
       "margin": "Freest een rand van deze breedte rond de omtrek van het model vrij (minstens de straal van het gereedschap), met het gereedschap daarbinnen: de bovenkant van het materiaal daarbuiten blijft over om Z na een gereedschapswissel te nullen.",
-      "stock": "Het midden van het gereedschap bereikt de randen van het materiaal: alles rond het model wordt tot de onderkant vrijgefreesd."
+      "stock": "Het midden van het gereedschap bereikt de randen van het materiaal: alles rond het model wordt tot de onderkant vrijgefreesd.",
+      "shapes": "Beslaat alleen het gebied van het model binnen de gesloten vormen, zonder de gaten erin. Het midden van het gereedschap bereikt de randen van het gebied en freest dus tot zijn straal daarbuiten, maar nooit in het model."
     },
     "finishBoundaryHints": {
       "model": "Het midden van het gereedschap bereikt de randen van de omtrek van het model.",
       "margin": "Werkt ook een rand van deze breedte rond de omtrek van het model af (minstens de straal van het gereedschap) tot de onderkant van het model, of tot het scheidingsvlak bij een tweezijdig project, met het gereedschap daarbinnen, net als voorfrezen met dezelfde marge.",
-      "stock": "Het midden van het gereedschap bereikt de randen van het materiaal: alles rond het model wordt afgewerkt tot de onderkant, of tot het scheidingsvlak bij een tweezijdig project."
+      "stock": "Het midden van het gereedschap bereikt de randen van het materiaal: alles rond het model wordt afgewerkt tot de onderkant, of tot het scheidingsvlak bij een tweezijdig project.",
+      "shapes": "Beslaat alleen het gebied van het model binnen de gesloten vormen, zonder de gaten erin. Het midden van het gereedschap bereikt de randen van het gebied en freest dus tot zijn straal daarbuiten, maar nooit in het model."
     },
+    "boundaryShapesTip": "Wil je maar een deel van het model bewerken, selecteer dan gesloten vormen eromheen en kies “{option}”.",
     "finishBoundaryWaterline": "Waterlijncontouren volgen de wanden van het model en blijven op de omtrek: de marge en het hele materiaal gelden alleen voor parallelle en spiraalbanen.",
     "finishing": {
       "parallel": "Parallel",
@@ -932,8 +939,8 @@
     "asPicked": "{name} (zoals gekozen)",
     "newBit": "Nieuwe frees…",
     "shapes": "Vormen",
-    "cutInstead": "In plaats daarvan de {targets} frezen",
-    "selectToCut": "Selecteer vormen of paden om in plaats daarvan die te frezen",
+    "cutInstead": "In plaats daarvan de {targets} gebruiken",
+    "selectToCut": "Selecteer vormen of paden om in plaats daarvan die te gebruiken",
     "useSelected": "Selectie gebruiken",
     "unnamedShape": "Naamloze vorm",
     "pathsOf": "{count} van {total} paden",
@@ -1132,7 +1139,7 @@
     "untitled": "Tekening",
     "shape": "Vorm {n}",
     "path": "Pad {n}",
-    "targeted": "Gefreesd door de geselecteerde bewerking",
+    "targeted": "Gebruikt door de geselecteerde bewerking",
     "show": "{name} tonen",
     "hide": "{name} verbergen",
     "lock": "{name} vergrendelen",

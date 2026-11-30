@@ -1,7 +1,9 @@
 import type { FinishingStrategy, ReliefFinishOperation } from "@furrow/document";
 import type { HeightmapGrid } from "../../simulation/simulation";
 import { type Toolpath, ToolpathBuilder } from "../toolpath";
+import { samplesInside } from "./area";
 import {
+  edgeLaps,
   FINISH_SETUP_SHARE,
   type FinishSetup,
   finishingDiameter,
@@ -110,13 +112,20 @@ function transposed(heights: Float32Array, grid: HeightmapGrid) {
  * and stays down to the end.
  *
  * With rest machining, it only cuts where the tool meets more than
- * `REST_MATERIAL` of the stock left, retracting across the gaps.
+ * `REST_MATERIAL` of the stock left, retracting across the gaps. Within
+ * shapes (ADR-0099), it retracts across what is outside them too, and laps
+ * along the area's edges come last (`edgeLaps`).
  */
 export function* spiralSteps(
   operation: ReliefFinishOperation,
-  {
+  setup: FinishSetup,
+  strategy: Extract<FinishingStrategy, { type: "spiral" }>,
+  { safeZ, entryClearance }: Pick<ReliefFinishOptions, "safeZ" | "entryClearance">,
+): Generator<number, Toolpath> {
+  const {
     grid,
     area,
+    within,
     heights,
     profile,
     discs,
@@ -125,10 +134,7 @@ export function* spiralSteps(
     outside,
     restDropper,
     warnings,
-  }: FinishSetup,
-  strategy: Extract<FinishingStrategy, { type: "spiral" }>,
-  { safeZ, entryClearance }: Pick<ReliefFinishOptions, "safeZ" | "entryClearance">,
-): Generator<number, Toolpath> {
+  } = setup;
   const { tool, params } = operation;
   const { cellWidth, cellHeight } = grid;
   // The cells whose centres are in the area, inside the grid or past it; the
@@ -139,7 +145,12 @@ export function* spiralSteps(
   const row0 = Math.ceil(Math.min(...vs) / cellHeight - 0.5);
   const columns = Math.floor(Math.max(...us) / cellWidth - 0.5) - column0 + 1;
   const rows = Math.floor(Math.max(...vs) / cellHeight - 0.5) - row0 + 1;
-  if (columns < 1 || rows < 1) return { moves: [], warnings };
+  const builder = new ToolpathBuilder(safeZ, entryClearance);
+  if (columns < 1 || rows < 1) {
+    edgeLaps(builder, tool, setup);
+    builder.retract();
+    return { moves: builder.moves, warnings };
+  }
   const spacing = (finishingDiameter(tool) * params.stepOver) / 100;
   const outwards = spiralRuns(
     columns,
@@ -157,7 +168,6 @@ export function* spiralSteps(
     outside,
   );
 
-  const builder = new ToolpathBuilder(safeZ, entryClearance);
   const step = Math.min(cellWidth, cellHeight);
   const gap = Math.ceil(finishingDiameter(tool) / step);
   const tips = new Float64Array(Math.max(columns, rows));
@@ -186,13 +196,16 @@ export function* spiralSteps(
       ...toStock(grid, ...position(k)),
       z,
     ];
-    const runsLeft: [number, number][] = restDropper
-      ? remainingRuns(
-          (k) => restDropper.remaining(...position(k), samples[k] as number),
-          count,
-          gap,
-        )
-      : [[0, count - 1]];
+    const runsLeft = samplesInside(within, position(0), position(count - 1), count).flatMap(
+      ([first, last]) =>
+        restDropper
+          ? remainingRuns(
+              (k) => restDropper.remaining(...position(first + k), samples[first + k] as number),
+              last - first + 1,
+              gap,
+            ).map(([a, b]): [number, number] => [first + a, first + b])
+          : [[first, last] as [number, number]],
+    );
     let continues = atEnd;
     atEnd = false;
     for (const [a, b] of runsLeft) {
@@ -218,6 +231,7 @@ export function* spiralSteps(
     }
     yield FINISH_SETUP_SHARE + ((1 - FINISH_SETUP_SHARE) * (index + 1)) / runs.length;
   }
+  edgeLaps(builder, tool, setup);
   builder.retract();
   return { moves: builder.moves, warnings };
 }

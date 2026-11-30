@@ -602,6 +602,7 @@
       "flatBottomEndMill": "Nur flache Schaftfräser räumen einen flachen Boden aus",
       "onlyVBitsVCarve": "Nur V-Fräser schnitzen in V-Form",
       "modelNotShapes": "Bearbeitet ein Modell, keine Formen",
+      "boundaryNeedsShapes": "Geschlossene Pfade um den zu bearbeitenden Teil des Modells auswählen",
       "peelStart": "Das Ausräumen in Spiralbahnen beginnt in der Mitte oder an der Außenwand",
       "drillsCantCutSideways": "Bohrer schneiden nicht seitlich: Wähle einen Schaftfräser oder einen V-Fräser.",
       "pinsTopOnly": "Nur eine Bohrung auf der Oberseite ohne Formen kann die Passstifte bohren"
@@ -705,6 +706,7 @@
       "skippedPoints": "{count, plural, one {# Punkt übersprungen} other {# Punkte übersprungen}}: Bohre sie stattdessen.",
       "skippedOpenProfile": "{count, plural, one {# offener Pfad übersprungen} other {# offene Pfade übersprungen}}: Innen- und Außenschnitte brauchen geschlossene Pfade.",
       "skippedOpenPocket": "{count, plural, one {# offener Pfad übersprungen} other {# offene Pfade übersprungen}}: Taschen brauchen geschlossene Pfade.",
+      "skippedOpenBoundary": "{count, plural, one {# offener Pfad übersprungen} other {# offene Pfade übersprungen}}: Der zu bearbeitende Bereich braucht geschlossene Pfade.",
       "skippedOpenVCarve": "{count, plural, one {# offener Pfad übersprungen} other {# offene Pfade übersprungen}}: V-Schnitzen braucht geschlossene Pfade.",
       "skippedSmallCircles": "{count, plural, one {# Kreis übersprungen, der} other {# Kreise übersprungen, die}} kleiner als das Werkzeug {count, plural, one {ist} other {sind}}.",
       "skippedSmallPaths": "{count, plural, one {# geschlossener Pfad} other {# geschlossene Pfade}} übersprungen, zu klein für das Werkzeug.",
@@ -735,6 +737,7 @@
       "restCoarsened": "Der Bereich ist zu groß, um das verbleibende Material in voller Auflösung zu simulieren: Er wird mit Zellen von {size, number} mm simuliert, daher kann Material, das schmaler als {width, number} mm ist und von den vorherigen Operationen übrig gelassen wurde, in voller Tiefe geschnitten werden.",
       "roughNothing": "Das stehen zu lassende Aufmaß bedeckt das ganze Modell: Es gibt nichts zu schruppen.",
       "marginOffStock": "Der Rand um das Modell liegt nicht auf dem Rohteil: Es gibt nichts zu bearbeiten.",
+      "boundaryEmpty": "Die Formen umschließen keinen Teil des Modells: Es gibt nichts zu bearbeiten.",
       "restOperationFailed": "„{operation}“ ist fehlgeschlagen, daher gilt das Material, das sie geschnitten hätte, als verblieben.",
       "noLocatingPins": "Das Projekt hat keine Passstifte zum Bohren.",
       "pinsOffStock": "Ein Passstift liegt außerhalb des Rohteils.",
@@ -895,18 +898,22 @@
     "boundaries": {
       "model": "Modell",
       "margin": "Modell und Rand",
-      "stock": "Ganzes Rohteil"
+      "stock": "Ganzes Rohteil",
+      "shapes": "Ausgewählte Formen"
     },
     "boundaryHints": {
       "model": "Die Werkzeugmitte erreicht die Kanten des Modellumrisses.",
       "margin": "Räumt einen Rahmen dieser Breite um den Modellumriss aus (mindestens den Werkzeugradius) und hält das Werkzeug darin: die Rohteiloberseite außerhalb bleibt für das Nullen von Z nach einem Werkzeugwechsel.",
-      "stock": "Die Werkzeugmitte erreicht die Kanten des Rohteils: alles um das Modell wird bis zum Boden ausgeräumt."
+      "stock": "Die Werkzeugmitte erreicht die Kanten des Rohteils: alles um das Modell wird bis zum Boden ausgeräumt.",
+      "shapes": "Umfasst nur den Bereich des Modells, den die geschlossenen Formen umschließen, ohne die Löcher darin. Die Werkzeugmitte erreicht die Kanten des Bereichs, das Werkzeug schneidet also bis zu seinem Radius darüber hinaus, aber nie in das Modell."
     },
     "finishBoundaryHints": {
       "model": "Die Werkzeugmitte erreicht die Kanten des Modellumrisses.",
       "margin": "Schlichtet auch einen so breiten Rahmen um den Modellumriss (mindestens den Werkzeugradius) bis zum Modellboden, bei einem zweiseitigen Projekt bis zur Trennebene, wobei das Werkzeug darin bleibt, wie beim Schruppen mit demselben Rand.",
-      "stock": "Die Werkzeugmitte erreicht die Kanten des Rohteils: Alles um das Modell wird bis zu seinem Boden geschlichtet, bei einem zweiseitigen Projekt bis zur Trennebene."
+      "stock": "Die Werkzeugmitte erreicht die Kanten des Rohteils: Alles um das Modell wird bis zu seinem Boden geschlichtet, bei einem zweiseitigen Projekt bis zur Trennebene.",
+      "shapes": "Umfasst nur den Bereich des Modells, den die geschlossenen Formen umschließen, ohne die Löcher darin. Die Werkzeugmitte erreicht die Kanten des Bereichs, das Werkzeug schneidet also bis zu seinem Radius darüber hinaus, aber nie in das Modell."
     },
+    "boundaryShapesTip": "Um nur einen Teil des Modells zu bearbeiten, geschlossene Formen darum auswählen und dann „{option}“ wählen.",
     "finishBoundaryWaterline": "Z-konstante Konturen folgen den Wänden des Modells und bleiben auf seinem Umriss: Der Rand und das ganze Rohteil gelten nur für parallele Bahnen und die Spirale.",
     "finishing": {
       "parallel": "Parallel",
@@ -932,8 +939,8 @@
     "asPicked": "{name} (wie gewählt)",
     "newBit": "Neuer Fräser…",
     "shapes": "Formen",
-    "cutInstead": "Stattdessen schneiden: {targets}",
-    "selectToCut": "Wähle Formen oder Pfade aus, um stattdessen diese zu schneiden",
+    "cutInstead": "Stattdessen verwenden: {targets}",
+    "selectToCut": "Wähle Formen oder Pfade aus, um stattdessen diese zu verwenden",
     "useSelected": "Auswahl verwenden",
     "unnamedShape": "Unbenannte Form",
     "pathsOf": "{count} von {total} Pfaden",
@@ -1132,7 +1139,7 @@
     "untitled": "Zeichnung",
     "shape": "Form {n}",
     "path": "Pfad {n}",
-    "targeted": "Von der ausgewählten Operation geschnitten",
+    "targeted": "Von der ausgewählten Operation verwendet",
     "show": "{name} einblenden",
     "hide": "{name} ausblenden",
     "lock": "{name} sperren",

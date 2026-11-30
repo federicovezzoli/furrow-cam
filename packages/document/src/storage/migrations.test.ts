@@ -458,6 +458,18 @@ describe("migrations", () => {
     });
   });
 
+  it("keeps v46 3D operations' boundaries", () => {
+    const current = {
+      ...fullDocument(),
+      models: [model],
+      operations: [
+        reliefRough,
+        { ...reliefFinish, params: { ...reliefFinish.params, boundary: { type: "stock" } } },
+      ],
+    };
+    expect(parseProjectDocument({ ...current, schemaVersion: 46 })).toEqual(current);
+  });
+
   it("starts v38 V-carves at the stock top", () => {
     const current = fullDocument();
     const [profile] = current.operations;

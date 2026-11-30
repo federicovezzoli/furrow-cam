@@ -288,6 +288,8 @@ function planPocket(
   params: ClearingParams,
   closed: Polygon[],
   tolerance: number,
+  /** How far inside the rings the clearing passes keep the tool's centre. */
+  clearing = tool.diameter / 2 + params.allowance,
 ): PocketPlan {
   const radius = tool.diameter / 2;
   const warnings: ToolpathMessage[] = [];
@@ -304,7 +306,6 @@ function planPocket(
   const { area, warnings: skipped } =
     strategy.type === "peel" ? peelArea(drawn, strategy.start) : { area: drawn, warnings: [] };
   warnings.push(...skipped);
-  const clearing = radius + params.allowance;
   let roots: Piece[];
   if (strategy.type === "offset") {
     roots = clearingTree(area, clearing, layout);
@@ -390,13 +391,19 @@ export class LevelClearing {
 
   /**
    * Clears the area inside the rings `closed` (even-odd) at `z`, below the
-   * last level. Returns the warnings of the strategy, such as a peel that
-   * skips pockets.
+   * last level, or with `centres`, the area the tool's centre covers. Returns
+   * the warnings of the strategy, such as a peel that skips pockets.
    */
-  clear(closed: Polygon[], z: number): ToolpathMessage[] {
+  clear(closed: Polygon[], z: number, centres = false): ToolpathMessage[] {
     const { cut, clearedZ } = this;
     const params = { ...this.params, finishPass: false };
-    const { regions, warnings } = planPocket(this.tool, params, closed, this.tolerance);
+    const { regions, warnings } = planPocket(
+      this.tool,
+      params,
+      closed,
+      this.tolerance,
+      centres ? 0 : undefined,
+    );
     for (const region of nearestFirst(cut, regions, (region) =>
       loops(region.pieces.flatMap(innermostRings)),
     )) {

@@ -49,6 +49,7 @@ Furrow CAM only machines 2D drawings (PRD-0001), which lists "3D surfacing / fre
 | S12 | 3D operations leave the touch-off pad, once the user turns it on, at the stock top (PRD-0002 Z11), so Z can be zeroed on it after the tool change between roughing and finishing | Should |
 | S13 | Holding tabs on one-sided jobs: the user can turn on the holding tabs of PRD-0011 B5 without making the project two-sided. Each stands its thickness up from the stock bottom, so a model reaching the stock bottom stays held until the last pass. A warning when such a model has none | Should |
 | S14 | **Drawings from a model:** one command makes a drawing of a model's flat, upward-facing levels, a layer per height, and of its outline, where the model lies, so a 2.5D part is machined with pockets, profiles and drills instead of relief passes. Round holes become circles a drill operation takes. A STEP model's faces are kept on import so a face counts as flat only if all of it is (ADR-0094) | Should |
+| S15 | **Limited to shapes:** roughing and finishing, with every strategy, can cover only the part of the model that selected closed shapes enclose, such as a model's outline less a flat floor. The tool's centre reaches the area's edges, still follows the whole model, and moves between passes don't cut across what is outside (ADR-0099) | Should |
 
 ## User flow
 
@@ -83,3 +84,4 @@ None.
 - 2026-11-23: S14, drawings from a model's flat faces and outline, answering the open question on the silhouette (#665, ADR-0094)
 - 2026-11-27: S2 imports a model at its size, even past the stock; fitting it is the user's choice (#673, ADR-0095)
 - 2026-11-27: S1 warns when an STL's size suggests other units than millimetres (#676)
+- 2026-11-29: S15, 3D operations limited to selected shapes (#699, ADR-0099)

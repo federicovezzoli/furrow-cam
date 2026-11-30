@@ -2,10 +2,12 @@ import type { FinishingStrategy, ReliefFinishOperation } from "@furrow/document"
 import type { HeightmapGrid } from "../../simulation/simulation";
 import { depthLevels } from "../passes";
 import { type Toolpath, ToolpathBuilder } from "../toolpath";
+import type { CentreArea } from "./area";
 import {
   FINISH_SETUP_SHARE,
   type FinishSetup,
   finishingDiameter,
+  RELIEF_TOLERANCE,
   type ReliefFinishOptions,
   remainingRuns,
   ToolDropper,
@@ -310,6 +312,54 @@ export function mergeStraight(points: [number, number][], closed: boolean): [num
   return kept.length >= 2 ? kept : points;
 }
 
+/**
+ * The parts of `line` inside `area`, running the same way, or the line itself
+ * if all of it is. Each lies on it, so it is as clear of the model.
+ */
+export function clipLine(line: IsoLine, area: CentreArea): IsoLine[] {
+  const [start] = line.points;
+  if (!start) return [];
+  const points = line.closed ? [...line.points, start] : line.points;
+  const parts: [number, number][][] = [];
+  // Whether the last part reaches the end of the segment before, and goes on.
+  let open = false;
+  let whole = true;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1] as [number, number];
+    const b = points[i] as [number, number];
+    const at = (t: number): [number, number] =>
+      t === 0 ? a : t === 1 ? b : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const runs = area.inside(a, b);
+    if (runs.length !== 1 || runs[0]?.[0] !== 0 || runs[0][1] !== 1) whole = false;
+    let reachesEnd = false;
+    for (const [from, to] of runs) {
+      if (open && from === 0) parts.at(-1)?.push(at(to));
+      else parts.push([at(from), at(to)]);
+      open = false;
+      reachesEnd = to === 1;
+    }
+    open = reachesEnd;
+  }
+  if (whole) return [line];
+  // A closed line's last part goes on as its first where it starts inside.
+  const first = parts[0];
+  const last = parts.at(-1);
+  if (line.closed && open && first && last && first !== last && first[0] === start) {
+    // Not `push`, whose arguments a long contour would overflow the stack with.
+    parts[parts.length - 1] = last.concat(first.slice(1));
+    parts.shift();
+  }
+  // Where a contour runs along the area's edge, rounding leaves specks of it.
+  const length = (points: [number, number][]) =>
+    points.reduce((sum, [u, v], i) => {
+      const [pu, pv] = points[i - 1] ?? [u, v];
+      return sum + Math.hypot(u - pu, v - pv);
+    }, 0);
+  return parts
+    .filter((points) => length(points) > RELIEF_TOLERANCE)
+    .map((points) => ({ points, closed: false }));
+}
+
 /** `points` with points added along each straight move, no more than `spacing` apart. */
 function densify(points: [number, number][], spacing: number): [number, number][] {
   const dense: [number, number][] = points.slice(0, 1);
@@ -345,7 +395,18 @@ function densify(points: [number, number][], spacing: number): [number, number][
  */
 export function* waterlineSteps(
   operation: ReliefFinishOperation,
-  { grid, heights, profile, discs, dropper, floor, outside, restDropper, warnings }: FinishSetup,
+  {
+    grid,
+    within,
+    heights,
+    profile,
+    discs,
+    dropper,
+    floor,
+    outside,
+    restDropper,
+    warnings,
+  }: FinishSetup,
   strategy: Extract<FinishingStrategy, { type: "waterline" }>,
   { safeZ, entryClearance }: Pick<ReliefFinishOptions, "safeZ" | "entryClearance">,
 ): Generator<number, Toolpath> {
@@ -372,6 +433,7 @@ export function* waterlineSteps(
   const clear = (a: [number, number, number], b: [number, number, number]) => {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (length > maxLink) return false;
+    if (within && !within.covers([a[0], a[1]], [b[0], b[1]])) return false;
     const steps = Math.max(1, Math.ceil(length / step));
     for (let k = 1; k < steps; k++) {
       const s = k / steps;
@@ -385,7 +447,8 @@ export function* waterlineSteps(
   const levels = depthLevels(-floor, strategy.stepDown);
   const blocks = squareBlocks(tips, grid);
   for (const [index, z] of levels.entries()) {
-    const lines = isoLines(tips, grid, z, { exact: dropper, widened: checker }, blocks);
+    const contours = isoLines(tips, grid, z, { exact: dropper, widened: checker }, blocks);
+    const lines = within ? contours.flatMap((line) => clipLine(line, within)) : contours;
     while (lines.length > 0) {
       // The nearest contour next; a closed one from its nearest point.
       const [u0, v0] = previous ?? [0, 0];

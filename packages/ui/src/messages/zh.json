@@ -602,6 +602,7 @@
       "flatBottomEndMill": "只有平底立铣刀能清出平底",
       "onlyVBitsVCarve": "只有V形刀能进行V形雕刻",
       "modelNotShapes": "加工的是模型，而不是形状",
+      "boundaryNeedsShapes": "请选择围住模型待加工部分的闭合路径",
       "peelStart": "剥层从中心或外壁开始",
       "drillsCantCutSideways": "钻头不能侧向切削：请选择立铣刀或V形刀。",
       "pinsTopOnly": "只有顶面、不含形状的钻孔操作才能钻定位销孔"
@@ -705,6 +706,7 @@
       "skippedPoints": "已跳过{count, plural, other {#个点}}：请改用钻孔加工。",
       "skippedOpenProfile": "已跳过{count, plural, other {#条开放路径}}：内侧和外侧切削需要闭合路径。",
       "skippedOpenPocket": "已跳过{count, plural, other {#条开放路径}}：挖槽需要闭合路径。",
+      "skippedOpenBoundary": "已跳过{count, plural, other {#条开放路径}}：加工区域需要闭合路径。",
       "skippedOpenVCarve": "已跳过{count, plural, other {#条开放路径}}：V形雕刻需要闭合路径。",
       "skippedSmallCircles": "已跳过{count, plural, other {#个}}比刀具小的圆。",
       "skippedSmallPaths": "已跳过 {count, plural, other {# 条}}对刀具来说太小的闭合路径。",
@@ -735,6 +737,7 @@
       "restCoarsened": "区域太大，无法以完整分辨率模拟剩余毛坯：将以{size, number} mm的网格进行模拟，因此之前加工操作留下的、窄于{width, number} mm的材料可能会以全深度切削。",
       "roughNothing": "预留余量覆盖了整个模型：没有需要粗加工的部分。",
       "marginOffStock": "模型周围的边距不在毛坯上：没有需要加工的部分。",
+      "boundaryEmpty": "这些形状未围住模型的任何部分：没有需要加工的部分。",
       "restOperationFailed": "“{operation}”失败，因此视其要切削的材料为剩余材料。",
       "noLocatingPins": "项目中没有要钻的定位销孔。",
       "pinsOffStock": "有一个定位销位于毛坯之外。",
@@ -895,18 +898,22 @@
     "boundaries": {
       "model": "模型",
       "margin": "模型和边距",
-      "stock": "整个毛坯"
+      "stock": "整个毛坯",
+      "shapes": "所选形状"
     },
     "boundaryHints": {
       "model": "刀具中心到达模型轮廓的边缘。",
       "margin": "在模型轮廓周围清出此宽度的边框（至少为刀具半径），刀具保持在边框之内：边框以外的毛坯顶面保留，用于换刀后对Z零点。",
-      "stock": "刀具中心到达毛坯的边缘：模型周围的所有部分都清除到其底部。"
+      "stock": "刀具中心到达毛坯的边缘：模型周围的所有部分都清除到其底部。",
+      "shapes": "仅覆盖闭合形状在模型上围成的区域，不含其中的孔。刀具中心到达区域边缘，因此会切到边缘外最多一个刀具半径处，但绝不会切入模型。"
     },
     "finishBoundaryHints": {
       "model": "刀具中心到达模型轮廓的边缘。",
       "margin": "同时将模型轮廓周围此宽度的边框（至少为刀具半径）精加工到模型底部（双面加工的项目则到分模面），刀具保持在边框之内，与使用相同边距的粗加工一致。",
-      "stock": "刀具中心到达毛坯的边缘：模型周围的所有部分都精加工到其底部（双面加工的项目则到分模面）。"
+      "stock": "刀具中心到达毛坯的边缘：模型周围的所有部分都精加工到其底部（双面加工的项目则到分模面）。",
+      "shapes": "仅覆盖闭合形状在模型上围成的区域，不含其中的孔。刀具中心到达区域边缘，因此会切到边缘外最多一个刀具半径处，但绝不会切入模型。"
     },
+    "boundaryShapesTip": "若只加工模型的一部分，请先选择围住该部分的闭合形状，再选择“{option}”。",
     "finishBoundaryWaterline": "等高线轮廓沿模型侧壁走刀，并保持在其轮廓之内：边距和整个毛坯仅适用于平行和螺旋走刀。",
     "finishing": {
       "parallel": "平行",
@@ -932,8 +939,8 @@
     "asPicked": "{name}（选用时的版本）",
     "newBit": "新建刀具…",
     "shapes": "形状",
-    "cutInstead": "改为切削{targets}",
-    "selectToCut": "选择形状或路径，改为切削它们",
+    "cutInstead": "改用{targets}",
+    "selectToCut": "选择形状或路径，改用它们",
     "useSelected": "使用所选",
     "unnamedShape": "未命名形状",
     "pathsOf": "{total}条路径中的{count}条",
@@ -1132,7 +1139,7 @@
     "untitled": "图形",
     "shape": "形状 {n}",
     "path": "路径 {n}",
-    "targeted": "由所选操作切削",
+    "targeted": "由所选操作使用",
     "show": "显示 {name}",
     "hide": "隐藏 {name}",
     "lock": "锁定 {name}",

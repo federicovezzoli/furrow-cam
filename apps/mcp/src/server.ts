@@ -877,7 +877,7 @@ export function createServer(projects: Projects = createProjects(), library = li
   const RAMP =
     "ramp: true to ramp into the cut at the tool's plunge angle, false to plunge straight down";
   const BOUNDARY =
-    'boundary: what it covers: {type: "model"} (the model\'s outline), {type: "margin", distance} (the outline grown by distance millimetres) or {type: "stock"} (the whole stock)';
+    'boundary: what it covers: {type: "model"} (the model\'s outline), {type: "margin", distance} (the outline grown by distance millimetres), {type: "stock"} (the whole stock) or {type: "shapes"} (the area on the model that the closed paths in targets enclose, even-odd, so an outline with a path inside it leaves out the inside; the tool\'s centre reaches its edges, so it cuts up to its radius past them but never into the model; other boundaries take no targets, and changing to one drops them)';
   const REST = "rest: true to cut only where earlier operations left material (rest machining)";
 
   const OPERATION_SETTINGS: Record<OperationType, string> = {
@@ -1094,7 +1094,14 @@ export function createServer(projects: Projects = createProjects(), library = li
           ...common,
           ...(on === "targets"
             ? { targets: type === "drill" ? targets.optional() : targets }
-            : { modelId: z.string().describe("The model's id, from the project summary.") }),
+            : {
+                modelId: z.string().describe("The model's id, from the project summary."),
+                targets: targets
+                  .optional()
+                  .describe(
+                    'Only with boundary {type: "shapes"}: the drawings, shapes or paths enclosing the area to machine, such as those drawings_from_model makes.',
+                  ),
+              }),
           settings: settings(OPERATION_SETTINGS[type]),
         },
       },
@@ -1121,7 +1128,11 @@ export function createServer(projects: Projects = createProjects(), library = li
         operationId,
         name: z.string().optional(),
         enabled: z.boolean().optional(),
-        targets: targets.optional().describe("What a 2D operation cuts, replacing its targets."),
+        targets: targets
+          .optional()
+          .describe(
+            'What a 2D operation cuts, or the shapes bounding a 3D one with boundary {type: "shapes"}, replacing its targets.',
+          ),
         settings: z
           .record(z.string(), z.unknown())
           .optional()

@@ -2,8 +2,10 @@
 
 import type { OperationTarget } from "@furrow/document";
 import { Button } from "@furrow/ui/components/ui/button";
+import { useFormatMessage } from "@furrow/ui/hooks/use-format-message";
+import type { Translatable } from "@furrow/ui/lib/i18n";
 import { XIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useSelectionTargets } from "../../hooks/use-selection-targets";
 import { useTargetsLabel } from "../../hooks/use-targets-label";
@@ -39,6 +41,17 @@ export function TargetsField({
     });
   }, [geometry, targets]);
 
+  const format = useFormatMessage();
+  // Why the last change was refused, until the shapes change.
+  const [rejected, setRejected] = useState<{
+    targets: OperationTarget[];
+    error: Translatable;
+  } | null>(null);
+  function change(next: OperationTarget[]) {
+    const result = setOperationTargets(store, operationId, next);
+    setRejected(result.ok ? null : { targets, error: result.error });
+  }
+
   return (
     <section aria-labelledby="operation-shapes-heading" className="grid gap-1">
       <div className="flex items-center gap-2">
@@ -49,7 +62,7 @@ export function TargetsField({
           variant="outline"
           size="compact"
           disabled={selected.length === 0}
-          onClick={() => setOperationTargets(store, operationId, selected)}
+          onClick={() => change(selected)}
           title={
             selected.length > 0
               ? t("cutInstead", { targets: targetsLabel(selected) })
@@ -84,13 +97,7 @@ export function TargetsField({
               variant="ghost"
               size="icon-compact"
               disabled={rows.length === 1 && !placedHoles}
-              onClick={() =>
-                setOperationTargets(
-                  store,
-                  operationId,
-                  targets.filter((target) => target.shapeId !== shape.id),
-                )
-              }
+              onClick={() => change(targets.filter((target) => target.shapeId !== shape.id))}
               aria-label={t("removeLabel", { name: shape.name || t("unnamedShape") })}
               title={rows.length === 1 && !placedHoles ? t("needsShape") : t("remove")}
             >
@@ -99,6 +106,11 @@ export function TargetsField({
           </li>
         ))}
       </ul>
+      {rejected?.targets === targets && (
+        <p role="alert" className="text-destructive">
+          {format(rejected.error)}
+        </p>
+      )}
     </section>
   );
 }

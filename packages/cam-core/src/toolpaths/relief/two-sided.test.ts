@@ -374,7 +374,7 @@ describe("relief toolpaths on one side (#616)", () => {
       placement: { ...BLOCK.placement, position: [0, 0] },
     } satisfies Model;
     const doc = { ...project([roughing("top")], null), models: [full] };
-    expect(toolpathInputs(doc)[0]?.loose).toBe(false);
-    expect(toolpathInputs(project([roughing("top")], null))[0]?.loose).toBe(true);
+    expect(toolpathInputs(doc)[0]?.loose).toBeNull();
+    expect(toolpathInputs(project([roughing("top")], null))[0]?.loose).not.toBeNull();
   });
 });

@@ -44,6 +44,7 @@ const DEFAULT_BOUNDARIES: Record<RoughingBoundaryType, RoughingBoundary> = {
   model: { type: "model" },
   margin: { type: "margin", distance: 5 },
   stock: { type: "stock" },
+  shapes: { type: "shapes" },
 };
 
 /** A label beside its control, as the panels lay fields out. */
@@ -96,7 +97,10 @@ export function useParamsUpdate<P extends object>(
   return { errors, update };
 }
 
-/** What a 3D operation covers (ADR-0038, ADR-0064): the model, a margin around it, or the whole stock. */
+/**
+ * What a 3D operation covers (ADR-0038, ADR-0064, ADR-0099): the model, a
+ * margin around it, the whole stock, or the part of the model in shapes.
+ */
 export function BoundaryFields({
   id,
   label,
@@ -128,7 +132,7 @@ export function BoundaryFields({
           }}
           className={SELECT_CLASS}
         >
-          {(["model", "margin", "stock"] as const).map((type) => (
+          {(["model", "margin", "stock", "shapes"] as const).map((type) => (
             <NativeSelectOption key={type} value={type}>
               {t(`boundaries.${type}`)}
             </NativeSelectOption>
@@ -149,7 +153,17 @@ export function BoundaryFields({
           {...gestureHandlers(store)}
         />
       )}
+      {boundary.type !== "margin" && error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
       <p className="text-muted-foreground">{hint}</p>
+      {boundary.type !== "shapes" && (
+        <p className="text-muted-foreground">
+          {t("boundaryShapesTip", { option: t("boundaries.shapes") })}
+        </p>
+      )}
     </>
   );
 }

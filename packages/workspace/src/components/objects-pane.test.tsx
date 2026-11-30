@@ -144,10 +144,10 @@ describe("ObjectsPane (ADR-0080)", () => {
   it("marks what the selected operation cuts", () => {
     const { workspace } = render();
     fireEvent.keyDown(row("part.dxf"), { key: "ArrowRight" });
-    expect(screen.queryAllByLabelText("Cut by the selected operation")).toHaveLength(0);
+    expect(screen.queryAllByLabelText("Used by the selected operation")).toHaveLength(0);
     act(() => workspace.getState().selectOperation(OPERATION_ID));
     // The profile cuts the whole square and the circle, so the drawing too.
-    expect(screen.getAllByLabelText("Cut by the selected operation")).toHaveLength(3);
+    expect(screen.getAllByLabelText("Used by the selected operation")).toHaveLength(3);
   });
 
   it("selects a drawing as the viewport does, leaving out a shape locked on its own", () => {

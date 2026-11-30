@@ -1,7 +1,13 @@
 "use client";
 
 import { cutsHidden } from "@furrow/cam-core";
-import { type Operation, stockPins, type Tool, toolProblem } from "@furrow/document";
+import {
+  type Operation,
+  operationModelId,
+  stockPins,
+  type Tool,
+  toolProblem,
+} from "@furrow/document";
 import { Button } from "@furrow/ui/components/ui/button";
 import {
   NativeSelect,
@@ -55,6 +61,7 @@ export function OperationProperties({ operationId }: { operationId: string }) {
   if (!operation) return null;
   // Off while anything it cuts is hidden: no toolpath comes (ADR-0080).
   const allHidden = cutsHidden(operation, hidden);
+  const modelId = operationModelId(operation);
   // A drill on the top side may cut the locating pins (#356) instead of shapes.
   const pins =
     operation.type !== "drill"
@@ -89,9 +96,8 @@ export function OperationProperties({ operationId }: { operationId: string }) {
         />
       </Row>
       <ToolPicker operation={operation} />
-      {operation.type === "relief_finish" || operation.type === "relief_rough" ? (
-        <ModelField modelId={operation.params.modelId} />
-      ) : (
+      {modelId && <ModelField modelId={modelId} />}
+      {(!modelId || operation.targets.length > 0) && (
         <TargetsField
           operationId={operation.id}
           targets={operation.targets}
