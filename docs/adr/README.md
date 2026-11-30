@@ -111,6 +111,7 @@ Statuses: `Proposed` · `Accepted` · `Rejected` · `Deprecated` · `Superseded 
 | [0094](0094-drawings-from-a-models-flat-faces.md) | Drawings from a model's flat faces; STEP models keep their faces | Accepted |
 | [0095](0095-models-import-at-their-size.md) | Models import at their size, even past the stock | Accepted |
 | [0096](0096-simulating-the-posted-program.md) | The simulator reads the posted program back, in `@furrow/post` | Accepted |
-| [0097](0097-simulator-plays-the-posted-program.md) | The simulator plays the program posted from the toolpaths ready | Accepted |
+| [0097](0097-simulator-plays-the-posted-program.md) | The simulator plays the program posted from the toolpaths ready | Accepted; superseded in part by ADR-0100 |
 | [0098](0098-pocket-sides-on-a-profiles-outline-are-open.md) | Pockets can clear past their sides on an outside profile's outline | Accepted |
 | [0099](0099-3d-operations-within-shapes.md) | 3D operations can be limited to shapes, with the whole model's height map | Accepted |
+| [0100](0100-program-messages-in-one-place.md) | The program's messages show in the panel, or under the timeline without it | Accepted |
