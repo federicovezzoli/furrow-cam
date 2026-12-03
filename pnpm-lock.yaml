@@ -357,8 +357,8 @@ importers:
         specifier: workspace:*
         version: link:../document
       clipper2-ts:
-        specifier: 2.0.1-19
-        version: 2.0.1-19
+        specifier: 2.0.1
+        version: 2.0.1
       delaunator:
         specifier: ^5.1.0
         version: 5.1.0
@@ -3760,8 +3760,8 @@ packages:
   client-only@0.0.1:
     resolution: {integrity: sha512-IV3Ou0jSMzZrd3pZ48nLkT9DA7Ag1pnPzaiQhpW7c3RbcqqzvzzVu+L8gfqMp/8IM2MQtSiqaCxrrcfu8I8rMA==}
 
-  clipper2-ts@2.0.1-19:
-    resolution: {integrity: sha512-hBdoBBda/a/iLdpDckbDjEGAq5GRhHTRAv/Ys9f2oTBuixRy9uLZukG8pO5txtbf9wZTpBD3KFHuoLrEkI3r7g==}
+  clipper2-ts@2.0.1:
+    resolution: {integrity: sha512-raIgNMpYN/PFYk/T9iRzaG99rf5nlXBWL1FyAdR3wjEYSzJy+pPfolLH5bCdRqCFQqn/eYUsF1jb3cQEMxmWGw==}
     engines: {node: '>=14.0.0'}
 
   cliui@8.0.1:
@@ -10034,7 +10034,7 @@ snapshots:
 
   client-only@0.0.1: {}
 
-  clipper2-ts@2.0.1-19: {}
+  clipper2-ts@2.0.1: {}
 
   cliui@8.0.1:
     dependencies:
