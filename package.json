@@ -20,9 +20,9 @@
     "release": "changeset publish"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@changesets/changelog-github": "^2.0.0",
-    "@changesets/cli": "^3.0.3",
+    "@changesets/cli": "^3.1.0",
     "turbo": "^2",
     "typescript": "catalog:"
   },
