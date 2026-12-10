@@ -15,6 +15,9 @@ catalogs:
     typescript:
       specifier: ^7
       version: 7.0.2
+    vitest:
+      specifier: ^5
+      version: 5.1.2
     zod:
       specifier: ^4.6.7
       version: 4.6.7
@@ -354,8 +357,8 @@ importers:
         specifier: workspace:*
         version: link:../document
       clipper2-ts:
-        specifier: 2.0.1
-        version: 2.0.1
+        specifier: 3.0.0
+        version: 3.0.0
       delaunator:
         specifier: ^5.1.0
         version: 5.1.0
@@ -3753,8 +3756,8 @@ packages:
   client-only@0.0.1:
     resolution: {integrity: sha512-IV3Ou0jSMzZrd3pZ48nLkT9DA7Ag1pnPzaiQhpW7c3RbcqqzvzzVu+L8gfqMp/8IM2MQtSiqaCxrrcfu8I8rMA==}
 
-  clipper2-ts@2.0.1:
-    resolution: {integrity: sha512-raIgNMpYN/PFYk/T9iRzaG99rf5nlXBWL1FyAdR3wjEYSzJy+pPfolLH5bCdRqCFQqn/eYUsF1jb3cQEMxmWGw==}
+  clipper2-ts@3.0.0:
+    resolution: {integrity: sha512-fpWBZ+rP3Hv7B1IfqoNZ2XI1Nc3yxbpAsd+mp+mlo7MQoj1hN83YInLSgy7JxHmUZNtn+QGehvPP9HZEZ+doKA==}
     engines: {node: '>=14.0.0'}
 
   cliui@8.0.1:
@@ -10060,7 +10063,7 @@ snapshots:
 
   client-only@0.0.1: {}
 
-  clipper2-ts@2.0.1: {}
+  clipper2-ts@3.0.0: {}
 
   cliui@8.0.1:
     dependencies:
