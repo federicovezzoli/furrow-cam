@@ -68,6 +68,17 @@ describe("scheduleModelPreviews", () => {
     expect(posted).toHaveLength(3);
   });
 
+  it("asks for every preview from above before those from below", () => {
+    const { schedule, posted } = setup();
+    schedule.update([model, turned], "x");
+    expect(posted.map((request) => request.kind === "preview" && request.flip)).toEqual([
+      undefined,
+      undefined,
+      "x",
+      "x",
+    ]);
+  });
+
   it("files previews and forgets those no model needs", async () => {
     const { schedule, posted, previews } = setup();
     schedule.update([model, turned]);

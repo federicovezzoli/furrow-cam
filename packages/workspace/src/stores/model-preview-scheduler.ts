@@ -125,9 +125,10 @@ export function scheduleModelPreviews({
   return {
     update(models: readonly Model[], flip: FlipAxis | null = null) {
       const flips = flip ? [null, flip] : [null];
+      // Every preview from above first: the worker answers in order, and the top side shows first.
       wanted = new Map(
-        models.flatMap((model) =>
-          flips.map((side) => [previewKey(model, side), { model, flip: side }] as const),
+        flips.flatMap((side) =>
+          models.map((model) => [previewKey(model, side), { model, flip: side }] as const),
         ),
       );
       for (const key of [...retryable.keys()]) {
