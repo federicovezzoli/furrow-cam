@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Box3 } from "../../scene/stock";
 import { modelHeightmap, rasterizeMesh } from "./mesh-raster";
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
@@ -58,6 +59,26 @@ describe("modelHeightmap", () => {
     );
     expect(turned).toMatchObject({ columns: 2, rows: 4 });
     expect(Array.from(turned?.heights ?? [])).toEqual([0, 0, 0, 0, -1, -1, -1, -1]);
+  });
+
+  it("shows a turned-over mesh's underside, mirrored about the flip axis", () => {
+    // A 2 × 1 block, flat on top at z = 2, its bottom stepped: z = 0 on the left, 1 on the right.
+    const mesh = new Float32Array([
+      ...square(2, [0, 0], 1),
+      ...square(2, [1, 0], 1),
+      ...square(0, [0, 0], 1),
+      ...square(1, [1, 0], 1),
+    ]);
+    const bounds: Box3 = { min: [0, 0, 0], max: [2, 1, 2] };
+    const top = modelHeightmap(mesh, bounds, [0, 0, 0], 8);
+    expect(Array.from(top?.heights ?? [])).toEqual(Array(8).fill(0));
+    // About Y, x is mirrored: the deeper left half of the bottom is on the right, on top.
+    const aboutY = modelHeightmap(mesh, bounds, [0, 0, 0], 8, "y");
+    expect(aboutY).toMatchObject({ columns: 4, rows: 2 });
+    expect(Array.from(aboutY?.heights ?? [])).toEqual([-1, -1, 0, 0, -1, -1, 0, 0]);
+    // About X, y is mirrored and x stays.
+    const aboutX = modelHeightmap(mesh, bounds, [0, 0, 0], 8, "x");
+    expect(Array.from(aboutX?.heights ?? [])).toEqual([0, 0, -1, -1, 0, 0, -1, -1]);
   });
 
   it("has nothing to show of a mesh seen edge-on", () => {
