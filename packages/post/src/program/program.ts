@@ -142,7 +142,8 @@ function writeHeader(program: Program, steps: PostStep[]) {
     );
   }
   const first = steps[0];
-  if (first) out.line(toolShapeComment(first.tool, program.dialect.comment));
+  if (first)
+    for (const line of toolShapeComment(first.tool, program.dialect.comment)) out.line(line);
   if (machine?.programStart) writeCustom(program, "programStart", machine.programStart);
   else writeModes(program);
 }
@@ -174,7 +175,7 @@ function writeTool(program: Program, previous: Tool | null, tool: Tool) {
     out.line(dialect.pause(`Change the bit to ${toolLabel(tool)} and zero Z again`));
     writeModes(program);
   }
-  out.line(toolShapeComment(tool, dialect.comment));
+  for (const line of toolShapeComment(tool, dialect.comment)) out.line(line);
 }
 
 /**

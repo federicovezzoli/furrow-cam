@@ -12,7 +12,7 @@ import {
   type Vec3,
 } from "@furrow/cam-core";
 import { clearingTool, type ProjectDocument, type Tool } from "@furrow/document";
-import { formatNumber } from "../format";
+import { COMMENT_WIDTH, formatNumber, wrapText } from "../format";
 import type { CustomBlock, PostWarning } from "../post";
 
 /** Distance below which two coordinates count as equal: the programs' last decimal. */
@@ -322,11 +322,17 @@ export function tidy(line: string): string {
 }
 
 /** The project's tools by the label `grbl` writes in its `Tool:` comments. */
+/** What the first line of a `(Tool: …)` comment says of `tool`, the rest wrapped onto the next (#718). */
+export function toolCommentLabel(tool: Tool): string {
+  const [first] = wrapText(`Tool: ${tool.name}, ${formatNumber(tool.diameter)} mm`, COMMENT_WIDTH);
+  return (first as string).slice("Tool: ".length);
+}
+
 export function projectTools({ operations }: CheckedProject): Map<string, Tool> {
   const tools = new Map<string, Tool>();
   for (const operation of operations) {
     for (const tool of [operation.tool, clearingTool(operation)]) {
-      if (tool) tools.set(`${tool.name}, ${formatNumber(tool.diameter)} mm`, tool);
+      if (tool) tools.set(toolCommentLabel(tool), tool);
     }
   }
   return tools;

@@ -91,6 +91,23 @@ describe("programCuts", () => {
     ]);
   });
 
+  it("reads a tool comment wrapped onto more lines (#718)", () => {
+    for (const [first, rest] of [
+      [
+        "(Furrow tool: type=tapered_ball_end_mill diameter=3.175 tipDiameter=1.588)",
+        "(taperAngle=3.58)",
+      ],
+      [
+        "; Furrow tool: type=tapered_ball_end_mill diameter=3.175 tipDiameter=1.588",
+        "; taperAngle=3.58",
+      ],
+    ]) {
+      const gcode = [first, rest, "(Operation: Finish)", "G0 X0 Y0 Z5", "G1 Z-1 F300"].join("\n");
+      const [cut] = programCuts(gcode, STOCK).cuts;
+      expect(cut?.tool).toMatchObject({ type: "tapered_ball_end_mill", taperAngle: 3.58 });
+    }
+  });
+
   it("reads Marlin's comments and hand-written words", () => {
     const gcode = [
       "; Furrow tool: type=ball_end_mill diameter=3",

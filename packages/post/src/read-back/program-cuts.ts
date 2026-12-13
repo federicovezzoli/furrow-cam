@@ -154,7 +154,11 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
     const comment = line.comment;
     if (comment?.startsWith(TOOL_COMMENT)) {
       finish();
-      cut = { tool: readTool(comment, number), segments: [], lines: [] };
+      cut = {
+        tool: readTool(wrappedToolComment(comment, texts, i), number),
+        segments: [],
+        lines: [],
+      };
     }
 
     const axes: (number | undefined)[] = [undefined, undefined, undefined];
@@ -302,6 +306,18 @@ function readLine(text: string, number: number): GcodeLine {
     }
     throw new ProgramReadError(number, "unreadable");
   }
+}
+
+/** A tool comment, with the `key=value` comment lines it was wrapped onto after line `at` (#718). */
+function wrappedToolComment(comment: string, texts: string[], at: number): string {
+  let joined = comment;
+  for (let i = at + 1; i < texts.length; i++) {
+    const match = /^\s*(?:\(([^()]*)\)|;(.*))\s*$/.exec(texts[i] as string);
+    const fields = (match?.[1] ?? match?.[2])?.trim();
+    if (!fields || !/^\w+=\S+(\s+\w+=\S+)*$/.test(fields)) break;
+    joined += ` ${fields}`;
+  }
+  return joined;
 }
 
 /** The cutter a `(Furrow tool: type=v_bit diameter=12 vAngle=60 …)` comment gives. */

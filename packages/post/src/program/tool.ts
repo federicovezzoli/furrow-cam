@@ -1,5 +1,5 @@
 import type { Tool } from "@furrow/document";
-import { formatNumber } from "../format";
+import { COMMENT_WIDTH, formatNumber, wrapText } from "../format";
 import { comment } from "./gcode-writer";
 
 /** Whether two tool snapshots are the same bit, so no tool change is needed. */
@@ -25,12 +25,13 @@ export function sameBit(a: Tool, b: Tool): boolean {
 export function toolShapeComment(
   { type, diameter, vAngle, tipDiameter, taperAngle }: Tool,
   write: (text: string) => string = comment,
-): string {
+): string[] {
   const fields = [`type=${type}`, `diameter=${formatNumber(diameter)}`];
   if (vAngle !== null) fields.push(`vAngle=${formatNumber(vAngle)}`);
   if (tipDiameter !== null) fields.push(`tipDiameter=${formatNumber(tipDiameter)}`);
   if (taperAngle !== null) fields.push(`taperAngle=${formatNumber(taperAngle)}`);
-  return write(`Furrow tool: ${fields.join(" ")}`);
+  // Wrapped between fields, which read-back joins again (#718).
+  return wrapText(`Furrow tool: ${fields.join(" ")}`, COMMENT_WIDTH).map(write);
 }
 
 export function toolLabel(tool: Tool): string {
