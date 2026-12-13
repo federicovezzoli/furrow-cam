@@ -1,6 +1,7 @@
 {
   "changelog": ["./changelog.mjs", { "repo": "federicovezzoli/furrow-cam" }],
   "commit": false,
+  "format": false,
   "baseBranch": "main",
   "linked": [["@furrow/workspace", "@furrow/web", "@furrow/desktop"]],
   "updateInternalDependencies": "patch",
