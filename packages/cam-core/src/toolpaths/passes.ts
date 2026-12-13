@@ -90,20 +90,19 @@ export function descend(cut: Descent, path: Point[], z: number, level: number) {
     return;
   }
   const run = (z - level) * cut.rampRun;
-  // Go no further along the path than one trip there and back needs.
-  const reach = Math.min(track.length, run / 2);
+  // As few trips there and back as the path allows, each shortened so they add up to `run`.
+  const trips = Math.ceil(run / (2 * track.length));
+  const reach = run / (2 * trips);
   const there = [...track.walk(0, reach)].map(([point]) => point);
   const back = [...there].reverse().slice(1);
   back.push(start);
-  const trips = Math.ceil(run / (2 * reach));
-  const total = 2 * trips * reach;
   let travelled = 0;
   let previous = start;
   for (let i = 0; i < trips; i++) {
     for (const point of [...there, ...back]) {
       travelled += distance(previous, point);
       previous = point;
-      cut.builder.feed([point[0], point[1], rampZ(z, level, travelled, total)], cut.plungeRate);
+      cut.builder.feed([point[0], point[1], rampZ(z, level, travelled, run)], cut.plungeRate);
     }
   }
 }
