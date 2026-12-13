@@ -1,4 +1,7 @@
+import type { FlipAxis } from "@furrow/document";
+import { composeAffine } from "../../geometry/affine";
 import { type Rotation, rotatedBounds, rotatedFrameTransform } from "../../scene/model";
+import { flipTransform } from "../../scene/sides";
 import type { Box3 } from "../../scene/stock";
 import type { Heightmap, HeightmapGrid } from "../../simulation/simulation";
 
@@ -98,14 +101,17 @@ export const MODEL_PREVIEW_CELLS = 1024 * 1024;
  * frame (`rotatedFrameTransform`): its outline from `(0, 0)`, its top at
  * `z = 0` and uncovered cells at `previewEmpty`, in at most `maxCells` cells as
  * close to square as its outline allows. Scaling and moving it as the
- * placement says shows the model as it will be cut. `null` for a mesh with
- * no width or length seen from above, which has nothing to cut.
+ * placement says shows the model as it will be cut. With `flip`, the mesh is
+ * first turned over about that axis, as a two-sided project's bottom side
+ * sees it (ADR-0060): its underside on top, in the same frame. `null` for a
+ * mesh with no width or length seen from above, which has nothing to cut.
  */
 export function modelHeightmap(
   positions: Float32Array,
   bounds: Box3,
   rotation: Rotation,
   maxCells = MODEL_PREVIEW_CELLS,
+  flip?: FlipAxis,
 ): Heightmap | null {
   const { min, max } = rotatedBounds(bounds, rotation);
   const width = max[0] - min[0];
@@ -119,9 +125,13 @@ export function modelHeightmap(
     else columns--;
   }
   const grid = { columns, rows, cellWidth: width / columns, cellHeight: length / rows };
+  const frame = rotatedFrameTransform(bounds, rotation);
+  // Turned over inside its own box: the outline stays at (0, 0), the top at 0.
+  const height = max[2] - min[2];
+  const turn = flip && flipTransform({ width, height: length, thickness: height }, flip);
   const heights = rasterizeMesh(
     positions,
-    rotatedFrameTransform(bounds, rotation),
+    turn ? composeAffine(turn, frame) : frame,
     grid,
     previewEmpty(bounds, rotation),
   );
