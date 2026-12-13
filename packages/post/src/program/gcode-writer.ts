@@ -1,5 +1,5 @@
 import type { Vec3 } from "@furrow/cam-core";
-import { formatNumber } from "../format";
+import { COMMENT_WIDTH, formatNumber, wrapText } from "../format";
 import type { BlockLabel, CustomBlock } from "../post";
 import { GcodeExportError } from "../post";
 
@@ -53,8 +53,9 @@ export class GcodeWriter {
     this.lines.push(text);
   }
 
+  /** `text` as comment lines of at most `MAX_COMMENT_LINE` bytes. */
   comment(text: string) {
-    this.lines.push(this.write(text));
+    for (const piece of wrapText(oneLine(text), COMMENT_WIDTH)) this.lines.push(this.write(piece));
   }
 
   /** A custom block, verbatim; it may have moved the tool or changed modes. */

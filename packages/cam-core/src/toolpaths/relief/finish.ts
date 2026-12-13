@@ -1234,11 +1234,13 @@ export type FinishSetup = {
 
 /**
  * What a 3D finishing operation covers (ADR-0064): its boundary, but for
- * waterline, whose contours follow the model's walls, nothing past the
- * model's outline.
+ * waterline without `fillShallow`, whose contours alone can't finish the
+ * flat floor there, nothing past the model's outline (ADR-0101).
  */
 export function finishingBoundary({ strategy, boundary }: ReliefFinishParams): RoughingBoundary {
-  return strategy.type === "waterline" && reachesPastModel(boundary) ? { type: "model" } : boundary;
+  return strategy.type === "waterline" && !strategy.fillShallow && reachesPastModel(boundary)
+    ? { type: "model" }
+    : boundary;
 }
 
 /** Whether `boundary` covers more than the model's outline, and so depends on the stock. */
@@ -1456,29 +1458,103 @@ export function* parallelPassesSteps(
   strategy: Extract<FinishingStrategy, { type: "parallel" }>,
   { safeZ, entryClearance }: Pick<ReliefFinishOptions, "safeZ" | "entryClearance">,
 ): Generator<number, Toolpath> {
-  const { grid, area, within, dropper, floor, restDropper, warnings } = setup;
-  const { tool, params } = operation;
+  const { grid, within, dropper, floor, restDropper, warnings } = setup;
+  const { tool } = operation;
+  const maxLink = 2 * finishingDiameter(tool);
+  const builder = new ToolpathBuilder(safeZ, entryClearance);
+  const zigzag = strategy.direction === "zigzag";
+  const rows = passRows(operation, setup).map(({ row, first, last }) =>
+    rowRuns(within, grid, row, first, last),
+  );
+  yield* passesSteps(
+    builder,
+    tool,
+    setup,
+    chainRuns(rows),
+    {
+      zigzag,
+      drop: (row, first, last, tips) => {
+        tips.fill(floor);
+        dropper.dropLine((row + 0.5) * grid.cellHeight, first, last, tips);
+      },
+      link: (from, to) =>
+        (!restDropper && !within) || Math.hypot(to[0] - from[0], to[1] - from[1]) <= maxLink
+          ? linkInside(within, from, to)
+          : null,
+    },
+    { safeZ, from: FINISH_SETUP_SHARE, to: 1 },
+  );
+  edgeLaps(builder, tool, setup);
+  builder.retract();
+  return { moves: builder.moves, warnings };
+}
+
+/**
+ * The rows of cells that passes a step-over apart run along, each with its
+ * first and last column in the setup's area (the first past the last where
+ * the row's centre misses it).
+ */
+export function passRows(
+  { tool, params }: ReliefFinishOperation,
+  { grid, area }: Pick<FinishSetup, "grid" | "area">,
+): RowRun[] {
   const { cellWidth, cellHeight } = grid;
   // Passes run along row centres, where the heights are exact: from the
   // first row whose centre is in the area to the last, inside the grid or
   // past it, evenly spread, no more rows apart than fit in the step-over, so
   // rounding never spreads them further.
   const vs = area.map(([, v]) => v);
-  const us = area.map(([u]) => u);
   const firstRow = Math.ceil(Math.min(...vs) / cellHeight - 0.5);
   const finalRow = Math.floor(Math.max(...vs) / cellHeight - 0.5);
   const spacing = (finishingDiameter(tool) * params.stepOver) / 100;
   const rowsApart = Math.max(1, Math.floor(spacing / cellHeight + 1e-9));
   const count = Math.ceil((finalRow - firstRow) / rowsApart) + 1;
   let lastRow: number | null = null;
+  const rows: RowRun[] = [];
+  for (let line = 0; line < count; line++) {
+    const row =
+      firstRow + (count > 1 ? Math.round((line * (finalRow - firstRow)) / (count - 1)) : 0);
+    if (row === lastRow) continue;
+    lastRow = row;
+    const span = outlineSpan(area, (row + 0.5) * cellHeight);
+    const first = span ? Math.ceil(span[0] / cellWidth - 0.5) : 1;
+    const last = span ? Math.floor(span[1] / cellWidth - 0.5) : 0;
+    rows.push({ row, first, last });
+  }
+  return rows;
+}
+
+/** How `passesSteps` cuts its passes. */
+type PassOptions = {
+  /** Whether every other pass runs backwards. */
+  zigzag: boolean;
+  /** Fills `tips` with the tip heights at columns `first` to `last` of a row. */
+  drop: (row: number, first: number, last: number, tips: Float64Array) => void;
+  /** For zig-zag passes, the points to feed to from one to the next, or `null` to retract. */
+  link: (from: Point, to: Point) => Point[] | null;
+};
+
+/**
+ * Cuts passes along `rowsInOrder` with `builder`, the tool following the
+ * model, as `parallelPassesSteps` says, yielding the progress scaled into
+ * `[from, to]`.
+ */
+export function* passesSteps(
+  builder: ToolpathBuilder,
+  tool: Tool,
+  setup: FinishSetup,
+  rowsInOrder: readonly RowRun[],
+  { zigzag, drop, link: linkTo }: PassOptions,
+  { safeZ, from: progressFrom, to: progressTo }: { safeZ: number; from: number; to: number },
+): Generator<number, void> {
+  const { grid, area, dropper, floor, restDropper } = setup;
+  const { cellWidth, cellHeight } = grid;
+  const us = area.map(([u]) => u);
   const samplesAtMost = Math.ceil((Math.max(...us) - Math.min(...us)) / cellWidth) + 1;
   const tips = new Float64Array(samplesAtMost);
   const stockTips = new Float64Array(samplesAtMost);
   // Gaps narrower than the tool aren't worth leaving the cut for.
   const gap = Math.ceil(finishingDiameter(tool) / cellWidth);
-  const maxLink = 2 * finishingDiameter(tool);
-  const builder = new ToolpathBuilder(safeZ, entryClearance);
-  const zigzag = strategy.direction === "zigzag";
   let previous: Dropped | null = null;
   let reversed = false;
 
@@ -1489,24 +1565,11 @@ export function* parallelPassesSteps(
     builder.feed([x, y, z], tool.plungeRate);
   }
 
-  const rows: RowRun[][] = [];
-  for (let line = 0; line < count; line++) {
-    const row =
-      firstRow + (count > 1 ? Math.round((line * (finalRow - firstRow)) / (count - 1)) : 0);
-    if (row === lastRow) continue;
-    lastRow = row;
-    const span = outlineSpan(area, (row + 0.5) * cellHeight);
-    const first = span ? Math.ceil(span[0] / cellWidth - 0.5) : 1;
-    const last = span ? Math.floor(span[1] / cellWidth - 0.5) : 0;
-    rows.push(rowRuns(within, grid, row, first, last));
-  }
-  const rowsInOrder = chainRuns(rows);
   for (const [line, { row, first, last }] of rowsInOrder.entries()) {
     const v = (row + 0.5) * cellHeight;
     const samples = last - first + 1;
     const pass = tips.subarray(0, samples);
-    pass.fill(floor);
-    dropper.dropLine(v, first, last, pass);
+    drop(row, first, last, pass);
     const left = stockTips.subarray(0, samples);
     let runs: [number, number][] = [[0, samples - 1]];
     if (restDropper) {
@@ -1551,11 +1614,7 @@ export function* parallelPassesSteps(
         enter(start, entryAt(a));
       } else {
         // A link that follows the model to the next pass, or over the top.
-        const near =
-          previous &&
-          zigzag &&
-          ((!restDropper && !within) || Math.hypot(startU - previous.u, v - previous.v) <= maxLink);
-        const link = near && previous && linkInside(within, [previous.u, previous.v], [startU, v]);
+        const link = previous && zigzag && linkTo([previous.u, previous.v], [startU, v]);
         if (link && previous) {
           let from = previous;
           for (const [i, [toU, toV]] of link.entries()) {
@@ -1577,11 +1636,8 @@ export function* parallelPassesSteps(
       previous = { u: u(b), v, z: pass[b] as number };
     }
     if (zigzag) reversed = !reversed;
-    yield FINISH_SETUP_SHARE + ((1 - FINISH_SETUP_SHARE) * (line + 1)) / rowsInOrder.length;
+    yield progressFrom + ((progressTo - progressFrom) * (line + 1)) / rowsInOrder.length;
   }
-  edgeLaps(builder, tool, setup);
-  builder.retract();
-  return { moves: builder.moves, warnings };
 }
 
 /** The runs of a row of cells, between columns `first` and `last`, with the tool's centre inside `within`. */

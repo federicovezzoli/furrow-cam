@@ -486,7 +486,9 @@ export type SpiralStart = z.infer<typeof SpiralStart>;
  *
  * - `parallel`: straight passes at `angle` degrees counter-clockwise from the
  *   stock's X axis.
- * - `waterline`: contours at constant Z, `stepDown` millimetres apart.
+ * - `waterline`: contours at constant Z, `stepDown` millimetres apart, and
+ *   with `fillShallow` (#700, ADR-0101) passes a step-over apart where the
+ *   model slopes too gently for contours to be that close.
  * - `spiral`: one continuous spiral over the model's outline.
  */
 export const FinishingStrategy = z.discriminatedUnion("type", [
@@ -495,7 +497,11 @@ export const FinishingStrategy = z.discriminatedUnion("type", [
     angle: z.number().min(0).lt(180),
     direction: RasterDirection,
   }),
-  z.strictObject({ type: z.literal("waterline"), stepDown: PositiveLength }),
+  z.strictObject({
+    type: z.literal("waterline"),
+    stepDown: PositiveLength,
+    fillShallow: z.boolean(),
+  }),
   z.strictObject({ type: z.literal("spiral"), start: SpiralStart }),
 ]);
 export type FinishingStrategy = z.infer<typeof FinishingStrategy>;
@@ -525,8 +531,9 @@ export const ReliefFinishParams = z.strictObject({
   modelId: z.uuid(),
   strategy: FinishingStrategy,
   /**
-   * Distance between parallel passes or spiral laps, as a percentage of the
-   * tool's diameter. Waterline contours are a step-down apart instead.
+   * Distance between parallel passes, spiral laps or the passes of
+   * waterline's `fillShallow`, as a percentage of the tool's diameter.
+   * Waterline contours are a step-down apart instead.
    */
   stepOver: StepOver,
   /** Material left on the model in every direction, walls included. */

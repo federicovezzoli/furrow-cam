@@ -290,7 +290,8 @@ describe("isoLines", () => {
 });
 
 describe("waterline", () => {
-  const waterline = (stepDown: number) => ({ type: "waterline", stepDown }) as const;
+  const waterline = (stepDown: number) =>
+    ({ type: "waterline", stepDown, fillShallow: false }) as const;
 
   it("cuts every contour at constant Z, on the levels", () => {
     const toolpath = finish(ballEndMill, waterline(1), {}, PYRAMID, pyramidMesh);
@@ -323,6 +324,14 @@ describe("waterline", () => {
       stockToLeave: 0.5,
       tolerance: 0.005,
     });
+  });
+
+  it("leaves the stock to leave where it fills the shallow areas too", () => {
+    const strategy = { ...waterline(1), fillShallow: true };
+    for (const tool of [ballEndMill, endMill]) {
+      const toolpath = finish(tool, strategy, { stockToLeave: 0.5 });
+      expectNoGouge(toolpath, tool, STEP, stepMesh, { stockToLeave: 0.5, tolerance: SAMPLING });
+    }
   });
 
   it("never cuts into a sharp raised feature", () => {

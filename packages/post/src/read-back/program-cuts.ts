@@ -30,7 +30,8 @@ export type ProgramWarning = {
    * are unknown until the program sets them again, and a move meanwhile, not
    * known to end above the stock, was skipped or taken to come straight down
    * into it. Finding the position again above the stock, such as by a retract
-   * after probing, or a rise and then an XY rapid, isn't worth a warning.
+   * after probing, or a rise and then an XY rapid, isn't worth a warning, nor
+   * is an XY rapid straight after homing Z, taken to end clear of the stock.
    */
   code: "unsupported" | "unknownPosition";
   /** The word as read, e.g. `G53` or `A10`. */
@@ -127,6 +128,13 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
   let position: Vec3 = [Number.NaN, Number.NaN, Number.NaN];
   /** What lost the position since it was last known: warned of only if it matters. */
   let losses: ProgramWarning[] = [];
+  /**
+   * Z is unknown, but only because it was homed. `$H` is taken to home Z too,
+   * and Z to home upwards, clear of the stock, as on most routers; on a machine
+   * where either isn't so, an XY rapid after homing isn't warned of, even if
+   * the tool is still in the stock.
+   */
+  let homedZ = false;
   let motion: 0 | 1 | 2 | 3 | null = null;
   let relative = false;
   let scale = 1;
@@ -139,13 +147,18 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
     if (command) {
       losses.push({ line: number, code: "unknownPosition", word: command.word });
       position = forget(position, command.loses);
+      if (command.loses(2)) homedZ = command.homes;
       continue;
     }
     const line = readLine(text, number);
     const comment = line.comment;
     if (comment?.startsWith(TOOL_COMMENT)) {
       finish();
-      cut = { tool: readTool(comment, number), segments: [], lines: [] };
+      cut = {
+        tool: readTool(wrappedToolComment(comment, texts, i), number),
+        segments: [],
+        lines: [],
+      };
     }
 
     const axes: (number | undefined)[] = [undefined, undefined, undefined];
@@ -201,6 +214,8 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
       }
     }
 
+    // A Z move, probe or offset, or a lost position: Z is no longer where homing left it.
+    if (lost || named(2)) homedZ = false;
     if (lost) {
       position = [Number.NaN, Number.NaN, Number.NaN];
       continue;
@@ -249,6 +264,8 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
       // A feed from where the tool isn't known can't be followed into the stock;
       // above it, e.g. a retract after probing, it cuts nothing.
       if (motion !== 0 && !(above && known(to))) throw new ProgramReadError(number, "unknownStart");
+      // Not drawn, but clear of the stock: later moves decide whether the losses mattered.
+      if (homedZ) continue;
       // Skipped, or taken to come straight down into the stock: what lost the position mattered.
       if (!above) warnings.push(...losses);
       // A rise before X and Y are known doesn't settle it: the move that finds them may go down.
@@ -289,6 +306,18 @@ function readLine(text: string, number: number): GcodeLine {
     }
     throw new ProgramReadError(number, "unreadable");
   }
+}
+
+/** A tool comment, with the `key=value` comment lines it was wrapped onto after line `at` (#718). */
+function wrappedToolComment(comment: string, texts: string[], at: number): string {
+  let joined = comment;
+  for (let i = at + 1; i < texts.length; i++) {
+    const match = /^\s*(?:\(([^()]*)\)|;(.*))\s*$/.exec(texts[i] as string);
+    const fields = (match?.[1] ?? match?.[2])?.trim();
+    if (!fields || !/^\w+=\S+(\s+\w+=\S+)*$/.test(fields)) break;
+    joined += ` ${fields}`;
+  }
+  return joined;
 }
 
 /** The cutter a `(Furrow tool: type=v_bit diameter=12 vAngle=60 …)` comment gives. */

@@ -63,6 +63,18 @@ function finishing(stockSide: Operation["stockSide"], rest = false): Operation {
   return { ...reliefFinish, id: id(), stockSide, tool: ballEndMill, params };
 }
 
+/** Waterline that fills the shallow areas (#700), over the whole stock. */
+function filling(stockSide: Operation["stockSide"]): Operation {
+  const params = {
+    ...reliefFinish.params,
+    modelId: BLOCK.id,
+    stockToLeave: 0,
+    boundary: { type: "stock" },
+    strategy: { type: "waterline", stepDown: 1, fillShallow: true },
+  } as const;
+  return { ...reliefFinish, id: id(), stockSide, tool: ballEndMill, params };
+}
+
 function project(
   operations: Operation[],
   twoSided: TwoSided | null,
@@ -104,6 +116,8 @@ describe("relief toolpaths on two sides", () => {
     ["rough", roughing, "y", -1, 1],
     ["finish", finishing, "x", 1, -1],
     ["finish", finishing, "y", -1, 1],
+    ["fill", filling, "x", 1, -1],
+    ["fill", filling, "y", -1, 1],
   ])("%s a symmetric model the same from below, mirrored, about %s", (_, cut, flipAxis, sx, sy) => {
     const operations = [cut("top"), cut("bottom")];
     const [top, bottom] = toolpaths(
@@ -210,16 +224,21 @@ describe("relief toolpaths on two sides", () => {
       fullHeight: false,
       positions: [[30, 12] as [number, number]],
     };
-    const operations = [roughing("top"), roughing("bottom"), finishing("bottom")];
+    const operations = [
+      roughing("top"),
+      roughing("bottom"),
+      finishing("bottom"),
+      filling("bottom"),
+    ];
     const doc = project(operations, { flipAxis, partingDepth: 9, lineUp: null }, tabs);
-    const [top, rough, finish] = toolpaths(doc) as Toolpath[];
+    const [top, rough, finish, fill] = toolpaths(doc) as Toolpath[];
     const inputs = toolpathInputs(doc);
     // The top side stops at the parting plane over them.
     const strip = { modelId: BLOCK.id, width: 6 };
     expect(inputs[0]?.tabs).toEqual([{ ...strip, from: [30, 20], to: [30, 0], top: -9 }]);
     expect(inputs[1]?.tabs).toEqual([{ ...strip, from: flip(30, 20), to: flip(30, 0), top: -7 }]);
     expect(lowest(top as Toolpath)).toBeCloseTo(-9);
-    for (const [index, toolpath] of [rough, finish].entries()) {
+    for (const [index, toolpath] of [rough, finish, fill].entries()) {
       const below = simulate(operations[index + 1] as Operation, toolpath as Toolpath);
       /** The bottom side's simulated height at the top side's `(x, y)`. */
       const at = (x: number, y: number) => {
@@ -233,10 +252,10 @@ describe("relief toolpaths on two sides", () => {
       ]) {
         expect(at(x as number, y as number)).toBeGreaterThanOrEqual(-7 - 1e-6);
       }
-      // Beside it, the bottom side's roughing cuts up to the parting plane.
-      if (index === 0) expect(at(45, 10)).toBeCloseTo(-9, 1);
+      // Beside it, roughing and filling cut the bottom side up to the parting plane.
+      if (index !== 1) expect(at(45, 10)).toBeCloseTo(-9, 1);
     }
-    for (const toolpath of [rough, finish]) {
+    for (const toolpath of [rough, finish, fill]) {
       expect(toolpath?.warnings).not.toContainEqual({ code: "toolpath.noHoldingTabs" });
     }
   });

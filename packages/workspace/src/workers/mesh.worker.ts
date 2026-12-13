@@ -1,6 +1,7 @@
 import {
   type Box3,
   imageReliefMesh,
+  MODEL_PREVIEW_CELLS,
   modelFlatFaces,
   modelHeightmap,
   parseStl,
@@ -119,7 +120,13 @@ async function handle(request: MeshRequest): Promise<MeshResponse> {
     mesh = parseStl(new Uint8Array(request.bytes), NO_LIMITS);
   }
   keep(request.sha256, mesh);
-  const heightmap = modelHeightmap(mesh.positions, request.bounds, request.rotation);
+  const heightmap = modelHeightmap(
+    mesh.positions,
+    request.bounds,
+    request.rotation,
+    MODEL_PREVIEW_CELLS,
+    request.flip,
+  );
   return { kind: "preview", id, heightmap };
 }
 

@@ -914,7 +914,10 @@
       "shapes": "Couvre seulement la zone du modèle entourée par les formes fermées, sans les trous à l'intérieur. Le centre de l'outil atteint les bords de la zone : l'outil coupe donc au-delà, jusqu'à son rayon, mais jamais dans le modèle."
     },
     "boundaryShapesTip": "Pour n'usiner qu'une partie du modèle, sélectionnez des formes fermées autour d'elle, puis choisissez « {option} ».",
-    "finishBoundaryWaterline": "Les contours à Z constant suivent les parois du modèle et restent sur son contour : la marge et tout le brut ne s'appliquent qu'aux passes parallèles et en spirale.",
+    "finishBoundaryWaterline": "Les contours à Z constant suivent les parois du modèle et restent sur son contour : la marge et tout le brut ne s'appliquent qu'aux passes parallèles et en spirale, ou si « Finir les zones peu inclinées » est activé.",
+    "fillShallow": "Finir les zones peu inclinées",
+    "fillShallowHint": "Après les contours, ajoute des passes en zigzag le long de X, à la distance définie par « Recouvrement », là où, sur les pentes douces et les zones plates, les contours seraient plus écartés.",
+    "noFillShallowHint": "Les zones plates entre les contours ne sont pas coupées, et les pentes douces peuvent aussi rester non coupées.",
     "finishing": {
       "parallel": "Parallèle",
       "waterline": "Niveaux constants",
@@ -922,7 +925,7 @@
     },
     "finishingHints": {
       "parallel": "Passes droites inclinées. Idéal sur les pentes douces ; les faces raides le long des passes restent brutes.",
-      "waterline": "Contours à hauteur constante, espacés d’une passe, pour que les faces raides reçoivent autant de passes que les faces plates en reçoivent peu. Les zones plates entre les contours ne sont pas coupées.",
+      "waterline": "Contours à hauteur constante, espacés d’une passe, pour que les faces raides reçoivent autant de passes que les faces plates en reçoivent peu.",
       "spiral": "Une seule coupe continue en spirale sur le contour du modèle, sans remontée."
     },
     "spiralStarts": {

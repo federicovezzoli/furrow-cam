@@ -914,7 +914,10 @@
       "shapes": "Umfasst nur den Bereich des Modells, den die geschlossenen Formen umschließen, ohne die Löcher darin. Die Werkzeugmitte erreicht die Kanten des Bereichs, das Werkzeug schneidet also bis zu seinem Radius darüber hinaus, aber nie in das Modell."
     },
     "boundaryShapesTip": "Um nur einen Teil des Modells zu bearbeiten, geschlossene Formen darum auswählen und dann „{option}“ wählen.",
-    "finishBoundaryWaterline": "Z-konstante Konturen folgen den Wänden des Modells und bleiben auf seinem Umriss: Der Rand und das ganze Rohteil gelten nur für parallele Bahnen und die Spirale.",
+    "finishBoundaryWaterline": "Z-konstante Konturen folgen den Wänden des Modells und bleiben auf seinem Umriss: Der Rand und das ganze Rohteil gelten nur für parallele Bahnen und die Spirale oder wenn „Flache Bereiche schlichten“ aktiviert ist.",
+    "fillShallow": "Flache Bereiche schlichten",
+    "fillShallowHint": "Fügt nach den Konturen Zickzack-Bahnen entlang X im Bahnabstand hinzu, wo die Konturen auf sanften Neigungen und ebenen Flächen weiter auseinander lägen.",
+    "noFillShallowHint": "Ebene Bereiche zwischen den Konturen werden nicht geschnitten, und auch sanfte Neigungen können ungeschnitten bleiben.",
     "finishing": {
       "parallel": "Parallel",
       "waterline": "Wasserlinie",
@@ -922,7 +925,7 @@
     },
     "finishingHints": {
       "parallel": "Gerade, geneigte Bahnen. Am besten auf sanften Hängen; steile Flächen entlang der Bahnen bleiben rau.",
-      "waterline": "Konturen auf gleicher Höhe, eine Zustellung auseinander, sodass steile Flächen so viele Bahnen bekommen, wie flache wenige bekommen. Flache Bereiche zwischen den Konturen werden nicht geschnitten.",
+      "waterline": "Konturen auf gleicher Höhe, eine Zustellung auseinander, sodass steile Flächen so viele Bahnen bekommen, wie flache wenige bekommen.",
       "spiral": "Ein durchgehender Spiralschnitt über die Modellkontur, ohne Abheben."
     },
     "spiralStarts": {

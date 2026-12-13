@@ -391,8 +391,9 @@ describe("ReliefFinishOperation", () => {
       { strategy: { ...parallel, angle: 180 } },
       { strategy: { ...parallel, direction: "spiral" } },
       { strategy: { type: "parallel", angle: 0 } },
-      { strategy: { type: "waterline", stepDown: 0 } },
-      { strategy: { type: "waterline", stepDown: 1, angle: 0 } },
+      { strategy: { type: "waterline", stepDown: 0, fillShallow: true } },
+      { strategy: { type: "waterline", stepDown: 1, fillShallow: true, angle: 0 } },
+      { strategy: { type: "waterline", stepDown: 1 } },
       { strategy: { type: "spiral", start: "inside" } },
       { strategy: { type: "contour" } },
       { angle: 0 },
@@ -405,7 +406,8 @@ describe("ReliefFinishOperation", () => {
     }
     for (const strategy of [
       { ...parallel, angle: 179.5, direction: "one_way" },
-      { type: "waterline", stepDown: 0.5 },
+      { type: "waterline", stepDown: 0.5, fillShallow: false },
+      { type: "waterline", stepDown: 0.5, fillShallow: true },
       { type: "spiral", start: "outside" },
       { type: "spiral", start: "centre" },
     ]) {

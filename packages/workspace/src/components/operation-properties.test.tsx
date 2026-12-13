@@ -62,6 +62,48 @@ function withEngraving(tool: Tool): ProjectDocument {
 }
 
 describe("OperationProperties", () => {
+  it("fills waterline's shallow areas, a step-over apart, unless turned off (#700)", () => {
+    const finish = {
+      ...reliefFinish,
+      params: { ...reliefFinish.params, boundary: { type: "stock" as const } },
+    };
+    renderWorkspace(
+      <>
+        <Store />
+        <OperationProperties operationId={finish.id} />
+      </>,
+      createMemoryHost({
+        document: { ...fullDocument(), units: "mm", models: [model], operations: [finish] },
+      }),
+    );
+    const params = () => {
+      const [operation] = store.getState().document.operations;
+      if (operation?.type !== "relief_finish") throw new Error("not a 3D finish");
+      return operation.params;
+    };
+    const commit = (id: string, value: string) => {
+      const input = document.getElementById(id) as HTMLInputElement;
+      fireEvent.change(input, { target: { value } });
+      fireEvent.keyDown(input, { key: "Enter" });
+    };
+    fireEvent.change(document.getElementById("relief-strategy") as HTMLElement, {
+      target: { value: "waterline" },
+    });
+    expect(params().strategy).toEqual({ type: "waterline", stepDown: 0.5, fillShallow: true });
+    commit("relief-step-over", "15");
+    expect(params().stepOver).toBe(15);
+    expect(screen.queryByText(/stay on its outline/)).toBeNull();
+
+    fireEvent.click(screen.getByLabelText("Finish shallow areas"));
+    expect(params().strategy).toEqual({ type: "waterline", stepDown: 0.5, fillShallow: false });
+    expect(document.getElementById("relief-step-over")).toBeNull();
+    expect(screen.getByText(/gentle slopes can also be left uncut/)).toBeTruthy();
+    expect(screen.getByText(/stay on its outline/)).toBeTruthy();
+    // Changing the step-down keeps it off.
+    commit("relief-step-down", "0.25");
+    expect(params().strategy).toEqual({ type: "waterline", stepDown: 0.25, fillShallow: false });
+  });
+
   it("chamfers with a V-bit to a width instead of a depth (#554)", () => {
     renderWorkspace(
       <>

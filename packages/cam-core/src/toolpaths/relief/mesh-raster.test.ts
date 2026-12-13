@@ -1,4 +1,8 @@
+import type { FlipAxis } from "@furrow/document";
 import { describe, expect, it } from "vitest";
+import { type PlacedModel, placementScale } from "../../scene/model";
+import { bottomModelTransform, modelView } from "../../scene/sides";
+import type { Box3 } from "../../scene/stock";
 import { modelHeightmap, rasterizeMesh } from "./mesh-raster";
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
@@ -59,6 +63,66 @@ describe("modelHeightmap", () => {
     expect(turned).toMatchObject({ columns: 2, rows: 4 });
     expect(Array.from(turned?.heights ?? [])).toEqual([0, 0, 0, 0, -1, -1, -1, -1]);
   });
+
+  it("shows a turned-over mesh's underside, mirrored about the flip axis", () => {
+    // A 2 × 1 block, flat on top at z = 2, its bottom stepped: z = 0 on the left, 1 on the right.
+    const mesh = new Float32Array([
+      ...square(2, [0, 0], 1),
+      ...square(2, [1, 0], 1),
+      ...square(0, [0, 0], 1),
+      ...square(1, [1, 0], 1),
+    ]);
+    const bounds: Box3 = { min: [0, 0, 0], max: [2, 1, 2] };
+    const top = modelHeightmap(mesh, bounds, [0, 0, 0], 8);
+    expect(Array.from(top?.heights ?? [])).toEqual(Array(8).fill(0));
+    // About Y, x is mirrored: the deeper left half of the bottom is on the right, on top.
+    const aboutY = modelHeightmap(mesh, bounds, [0, 0, 0], 8, "y");
+    expect(aboutY).toMatchObject({ columns: 4, rows: 2 });
+    expect(Array.from(aboutY?.heights ?? [])).toEqual([-1, -1, 0, 0, -1, -1, 0, 0]);
+    // About X, y is mirrored and x stays.
+    const aboutX = modelHeightmap(mesh, bounds, [0, 0, 0], 8, "x");
+    expect(Array.from(aboutX?.heights ?? [])).toEqual([0, 0, -1, -1, 0, 0, -1, -1]);
+  });
+
+  it.each(["x", "y"] as FlipAxis[])(
+    "lines up with the placed model seen from below once scaled and moved to its flipped box, about %s",
+    (axis) => {
+      // The stepped block of the test above, its depth doubled; the viewport draws its preview
+      // from below scaled by `placementScale` at the top-left corner of `modelView`'s box (#721).
+      const placed: PlacedModel = {
+        bounds: { min: [0, 0, 0], max: [2, 1, 2] },
+        placement: { rotation: [0, 0, 0], scale: 1, position: [1, 1], top: 0.5, depth: 4 },
+      };
+      const stock = { width: 6, height: 4, thickness: 5 };
+      const mesh = new Float32Array([
+        ...square(2, [0, 0], 1),
+        ...square(2, [1, 0], 1),
+        ...square(0, [0, 0], 1),
+        ...square(1, [1, 0], 1),
+      ]);
+      const preview = modelHeightmap(mesh, placed.bounds, [0, 0, 0], 8, axis);
+      if (!preview) throw new Error("no preview");
+      const box = modelView({ ...placed, sha256: "" }, { ...stock, axis }).box;
+      const depthScale = placementScale(placed)[2];
+      // The model as the bottom side's toolpaths see it, on a grid of the preview's cells.
+      const cell = preview.cellWidth;
+      const grid = { columns: 12, rows: 8, cellWidth: cell, cellHeight: cell };
+      const stockHeights = rasterizeMesh(
+        mesh,
+        bottomModelTransform(placed, stock, axis),
+        grid,
+        -99,
+      );
+      for (let row = 0; row < preview.rows; row++) {
+        for (let column = 0; column < preview.columns; column++) {
+          const at = (box.min[1] / cell + row) * grid.columns + box.min[0] / cell + column;
+          const drawn =
+            box.max[2] + (preview.heights[row * preview.columns + column] as number) * depthScale;
+          expect(stockHeights[at]).toBeCloseTo(drawn);
+        }
+      }
+    },
+  );
 
   it("has nothing to show of a mesh seen edge-on", () => {
     const wall = new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1]);

@@ -23,7 +23,8 @@ import { reliefFinishSteps } from "./finishing";
 // The feeds waterline finishing makes without retracting (#574): from one
 // contour to the next, and down from one level to the next.
 
-const waterline = (stepDown: number) => ({ type: "waterline", stepDown }) as const;
+const waterline = (stepDown: number) =>
+  ({ type: "waterline", stepDown, fillShallow: false }) as const;
 
 function finish(tool: Tool, model: Model, mesh: Float32Array, stepDown: number): Toolpath {
   return runSteps(

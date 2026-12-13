@@ -138,7 +138,8 @@ const STRATEGIES: Record<string, (changes?: object) => Operation> = {
   linear: (changes) => rough({ type: "linear", angle: 45 }, changes),
   parallel: (changes) => finish({ type: "parallel", angle: 30, direction: "zigzag" }, changes),
   spiral: (changes) => finish({ type: "spiral", start: "outside" }, changes),
-  waterline: (changes) => finish({ type: "waterline", stepDown: 1 }, changes),
+  waterline: (changes) => finish({ type: "waterline", stepDown: 1, fillShallow: false }, changes),
+  filled: (changes) => finish({ type: "waterline", stepDown: 1, fillShallow: true }, changes),
 };
 
 function project(operations: Operation[], shapes: Shape[], models: Model[] = [BOX]) {
@@ -297,7 +298,7 @@ describe("3D operations within shapes (#699)", () => {
     });
   });
 
-  it.each(["offset", "peel", "linear", "parallel", "spiral"])(
+  it.each(["offset", "peel", "linear", "parallel", "spiral", "filled"])(
     "%s clears what a larger tool left, without cutting into the model",
     (strategy) => {
       const before = {
@@ -315,7 +316,10 @@ describe("3D operations within shapes (#699)", () => {
 
   it("follows walls with waterline, and only inside the area", () => {
     const rings = [square(3, 3, 15, 15)];
-    const document = project([finish({ type: "waterline", stepDown: 1 })], [shapeOf(rings)]);
+    const document = project(
+      [finish({ type: "waterline", stepDown: 1, fillShallow: false })],
+      [shapeOf(rings)],
+    );
     const toolpath = cut(document, boxMesh);
     expect(feeds(toolpath).length).toBeGreaterThan(0);
     expect(strays(toolpath, rings)).toBeLessThan(TOLERANCE);

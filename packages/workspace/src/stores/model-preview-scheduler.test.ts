@@ -51,6 +51,34 @@ describe("scheduleModelPreviews", () => {
     expect(posted[1]).toMatchObject({ rotation: [0, 0, 90] });
   });
 
+  it("asks for a two-sided project's previews from below too, by flip axis", async () => {
+    const { schedule, posted, previews } = setup();
+    schedule.update([model], "x");
+    expect(posted).toEqual([
+      expect.not.objectContaining({ flip: expect.anything() }),
+      expect.objectContaining({ kind: "preview", flip: "x" }),
+    ]);
+    await schedule.receive({ kind: "preview", id: (posted[1] as MeshRequest).id, heightmap });
+    expect([...previews().keys()]).toEqual([previewKey(model, "x")]);
+    schedule.update([model], "y");
+    expect(posted[2]).toMatchObject({ flip: "y" });
+    expect(previews().size).toBe(0);
+    // One-sided again: only the preview from above, already asked for.
+    schedule.update([model]);
+    expect(posted).toHaveLength(3);
+  });
+
+  it("asks for every preview from above before those from below", () => {
+    const { schedule, posted } = setup();
+    schedule.update([model, turned], "x");
+    expect(posted.map((request) => request.kind === "preview" && request.flip)).toEqual([
+      undefined,
+      undefined,
+      "x",
+      "x",
+    ]);
+  });
+
   it("files previews and forgets those no model needs", async () => {
     const { schedule, posted, previews } = setup();
     schedule.update([model, turned]);

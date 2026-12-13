@@ -255,6 +255,20 @@ function configure(
       `A ${operation.type} operation has no setting ${JSON.stringify(unknown)}: its settings are ${known.join(", ")}.`,
     );
   }
+  // Nor does it name a field missing from a strategy.
+  const strategy = settings.strategy as
+    | { type?: unknown; fillShallow?: unknown }
+    | null
+    | undefined;
+  if (
+    operation.type === "relief_finish" &&
+    strategy?.type === "waterline" &&
+    strategy.fillShallow === undefined
+  ) {
+    throw new ToolError(
+      "A waterline strategy needs fillShallow: true to finish shallow areas between the contours too, false for contours only.",
+    );
+  }
   const { tabs, pins, ...rest } = settings;
   // Tabs off in the same change, so plunge points given with `tabs: null` aren't refused for the old tabs.
   let changes: Record<string, unknown> =

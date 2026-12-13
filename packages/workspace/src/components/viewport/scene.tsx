@@ -75,9 +75,10 @@ export function Scene({
       ) : (
         <Stock box={box} palette={palette} />
       )}
+      {/* Drawn as the side in view sees them, each side from its own preview (#721). */}
+      {!heightmap && <Models previews={modelPreviews} palette={palette} />}
       {/* In the top side's coordinates: turned over in the bottom side's view (ADR-0060). */}
       <SideFrame side="top">
-        {!heightmap && <Models previews={modelPreviews} palette={palette} />}
         <Shapes palette={palette} />
         <Tabs color={palette.tab} />
         <StartPoints color={palette.startPoint} />

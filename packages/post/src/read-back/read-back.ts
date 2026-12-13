@@ -12,7 +12,7 @@ import {
   type Vec3,
 } from "@furrow/cam-core";
 import { clearingTool, type ProjectDocument, type Tool } from "@furrow/document";
-import { formatNumber } from "../format";
+import { COMMENT_WIDTH, formatNumber, wrapText } from "../format";
 import type { CustomBlock, PostWarning } from "../post";
 
 /** Distance below which two coordinates count as equal: the programs' last decimal. */
@@ -97,17 +97,21 @@ export const PROBES = new Set([38.2, 38.3, 38.4, 38.5]);
 
 /**
  * A controller's own command on line `text`, e.g. FluidNC's `$HZ` or
- * `$LocalFS/Run=probe.nc`, and the axes it loses: homing loses the axes it
- * homes, all of them if it names none; anything else, such as a macro, may
- * move the machine anywhere. `null` if the line isn't one.
+ * `$LocalFS/Run=probe.nc`, whether it homes, and the axes it loses: homing
+ * loses the axes it homes, all of them if it names none; anything else, such
+ * as a macro, may move the machine anywhere. `null` if the line isn't one.
  */
 export function controllerCommand(
   text: string,
-): { word: string; loses: (axis: number) => boolean } | null {
+): { word: string; homes: boolean; loses: (axis: number) => boolean } | null {
   const word = /^\s*(\$\S*)/.exec(text)?.[1];
   if (word === undefined) return null;
   const homed = /^\$H([XYZ]*)$/i.exec(word)?.[1]?.toUpperCase();
-  return { word, loses: (axis) => !homed || homed.includes("XYZ"[axis] as string) };
+  return {
+    word,
+    homes: homed !== undefined,
+    loses: (axis) => !homed || homed.includes("XYZ"[axis] as string),
+  };
 }
 
 /** `position` with the axes `lost` says unknown. */
@@ -318,11 +322,17 @@ export function tidy(line: string): string {
 }
 
 /** The project's tools by the label `grbl` writes in its `Tool:` comments. */
+/** What the first line of a `(Tool: …)` comment says of `tool`, the rest wrapped onto the next (#718). */
+export function toolCommentLabel(tool: Tool): string {
+  const [first] = wrapText(`Tool: ${tool.name}, ${formatNumber(tool.diameter)} mm`, COMMENT_WIDTH);
+  return (first as string).slice("Tool: ".length);
+}
+
 export function projectTools({ operations }: CheckedProject): Map<string, Tool> {
   const tools = new Map<string, Tool>();
   for (const operation of operations) {
     for (const tool of [operation.tool, clearingTool(operation)]) {
-      if (tool) tools.set(`${tool.name}, ${formatNumber(tool.diameter)} mm`, tool);
+      if (tool) tools.set(toolCommentLabel(tool), tool);
     }
   }
   return tools;

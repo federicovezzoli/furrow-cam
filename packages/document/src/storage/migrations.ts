@@ -443,6 +443,24 @@ export const migrations: Readonly<Record<number, Migration>> = {
   // #699: 3D operations can be limited to shapes (ADR-0099). Existing ones
   // aren't; the bump keeps older releases from opening documents that are.
   46: (doc) => doc,
+  // #700: waterline can finish shallow areas too (ADR-0101). Existing
+  // operations don't, so their toolpaths stay the same.
+  47: (doc) => {
+    if (Array.isArray(doc.operations)) {
+      for (const operation of doc.operations) {
+        if (
+          isObject(operation) &&
+          operation.type === "relief_finish" &&
+          isObject(operation.params) &&
+          isObject(operation.params.strategy) &&
+          operation.params.strategy.type === "waterline"
+        ) {
+          operation.params.strategy.fillShallow ??= false;
+        }
+      }
+    }
+    return doc;
+  },
 };
 
 /** Thrown when a document can't be upgraded to the current schema version. */

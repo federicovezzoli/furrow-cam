@@ -78,7 +78,7 @@ Statuses: `Proposed` · `Accepted` · `Rejected` · `Deprecated` · `Superseded 
 | [0061](0061-fonts-parsed-with-opentype-js.md) | Fonts are parsed and laid out with opentype.js, behind one adapter | Accepted |
 | [0062](0062-uploaded-fonts-are-project-assets.md) | Uploaded fonts are project assets, listed in the document like models | Accepted |
 | [0063](0063-two-sided-silhouette-parting-and-holding-tabs.md) | Each side cuts all of the model it can see, and two-sided holding tabs are a setting of the setup | Accepted; superseded in part by ADR-0086 |
-| [0064](0064-finishing-covers-a-boundary.md) | 3D finishing covers the same boundary as roughing | Accepted; superseded in part by ADR-0099 |
+| [0064](0064-finishing-covers-a-boundary.md) | 3D finishing covers the same boundary as roughing | Accepted; superseded in part by ADR-0099 and ADR-0101 |
 | [0065](0065-folders-inside-packages.md) | Folders inside packages, by layer or by implementation | Accepted; superseded in part by ADR-0092 |
 | [0066](0066-drawings-store-their-rotation.md) | Drawings store their rotation, which the angle field shows and sets | Accepted |
 | [0067](0067-local-mcp-server.md) | A local MCP server in `apps/mcp`, driving the workspace's document store headless | Accepted; superseded in part by ADR-0082 |
@@ -115,3 +115,4 @@ Statuses: `Proposed` · `Accepted` · `Rejected` · `Deprecated` · `Superseded 
 | [0098](0098-pocket-sides-on-a-profiles-outline-are-open.md) | Pockets can clear past their sides on an outside profile's outline | Accepted |
 | [0099](0099-3d-operations-within-shapes.md) | 3D operations can be limited to shapes, with the whole model's height map | Accepted |
 | [0100](0100-program-messages-in-one-place.md) | The program's messages show in the panel, or under the timeline without it | Accepted |
+| [0101](0101-waterline-fills-shallow-areas.md) | Waterline finishing can fill the shallow areas between its contours | Accepted |

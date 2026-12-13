@@ -12,6 +12,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { type ComputedToolpath, enabledInputs, exportGcode, postToolpaths } from "../export";
 import { oneFile } from "../export-test-utils";
+import { byteLength, MAX_COMMENT_LINE } from "../format";
 import { postSteps } from "../post";
 import { programCuts } from "../read-back/program-cuts";
 import { gcodeMoves, parseGcode } from "../read-back/read-back";
@@ -43,6 +44,11 @@ describe.each(projects)(
 
     it("posts the program checked in", async () => {
       await expect(gcode).toMatchFileSnapshot(`programs/${name}.gcode`);
+    });
+
+    it("keeps its comment lines short enough for GRBL to read (#718)", () => {
+      const comments = gcode.split("\n").filter((line) => /^[(;]/.test(line));
+      expect(comments.filter((line) => byteLength(line) > MAX_COMMENT_LINE)).toEqual([]);
     });
 
     it("is safe to run on its machine", () => {

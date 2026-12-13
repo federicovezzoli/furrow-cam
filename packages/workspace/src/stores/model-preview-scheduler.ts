@@ -1,9 +1,12 @@
 import type { Heightmap } from "@furrow/cam-core";
-import type { Model } from "@furrow/document";
+import type { FlipAxis, Model } from "@furrow/document";
 import type { Translatable } from "@furrow/ui/lib/i18n";
 import type { MeshRequest, MeshResponse } from "../lib/mesh-worker-protocol";
 
-/** A model as seen from above, to draw it as it will be cut, or why it can't be shown. */
+/**
+ * A model as seen from above, or from below on a two-sided project's bottom
+ * side, to draw it as it will be cut, or why it can't be shown.
+ */
 export type ModelPreview =
   | { heightmap: Heightmap | null; error?: never }
   | { error: Translatable; heightmap?: never };
@@ -11,11 +14,15 @@ export type ModelPreview =
 type PreviewRequest = Omit<Extract<MeshRequest, { kind: "preview" }>, "id">;
 
 /**
- * Previews depend on the mesh and its rotation only: scaling and moving a
- * model scales and moves its preview, without drawing it again.
+ * Previews depend on the mesh, its rotation and, seen from below, the flip
+ * axis only: scaling and moving a model scales and moves its preview,
+ * without drawing it again.
  */
-export function previewKey({ sha256, placement }: Pick<Model, "sha256" | "placement">) {
-  return `${sha256}:${placement.rotation.join(",")}`;
+export function previewKey(
+  { sha256, placement }: Pick<Model, "sha256" | "placement">,
+  flip: FlipAxis | null = null,
+) {
+  return `${sha256}:${placement.rotation.join(",")}${flip ? `:${flip}` : ""}`;
 }
 
 /** Delays before asking again for a preview that failed for a passing reason. */
@@ -23,7 +30,8 @@ export const RETRY_DELAYS_MS = [2_000, 8_000, 30_000];
 
 /**
  * Keeps the previews of the document's models (PRD-0005 S3), drawn by the
- * mesh worker: `update` with the models asks for the previews they lack and
+ * mesh worker: `update` with the models, and a two-sided project's flip axis
+ * for the previews from below as well, asks for the previews they lack and
  * forgets those no model needs any more; `receive` files the worker's
  * responses and `onChange` gets the previews by `previewKey` after each
  * change. When the worker doesn't hold a mesh, `loadBytes` fetches its file
@@ -47,8 +55,8 @@ export function scheduleModelPreviews({
   onChange: (previews: ReadonlyMap<string, ModelPreview>) => void;
 }) {
   let previews = new Map<string, ModelPreview>();
-  /** The current models by the key of the preview they need. */
-  let wanted = new Map<string, Model>();
+  /** The current models, and the flip they are seen through, by the key of the preview they need. */
+  let wanted = new Map<string, { model: Model; flip: FlipAxis | null }>();
   /** Keys asked for and not answered yet. */
   const requested = new Set<string>();
   const pending = new Map<number, { key: string; request: PreviewRequest }>();
@@ -70,8 +78,8 @@ export function scheduleModelPreviews({
 
   /** Asks for the preview `key`, unless it is filed for good or already asked for. */
   function request(key: string) {
-    const model = wanted.get(key);
-    if (!model || requested.has(key)) return;
+    const view = wanted.get(key);
+    if (!view || requested.has(key)) return;
     if (previews.has(key)) {
       const retries = retryable.get(key);
       if (retries === undefined || retries >= RETRY_DELAYS_MS.length) return;
@@ -79,8 +87,15 @@ export function scheduleModelPreviews({
     }
     cancelRetry(key);
     requested.add(key);
-    const { sha256, bounds, placement } = model;
-    send(key, { kind: "preview", sha256, bounds, rotation: placement.rotation });
+    const { sha256, bounds, placement } = view.model;
+    const { flip } = view;
+    send(key, {
+      kind: "preview",
+      sha256,
+      bounds,
+      rotation: placement.rotation,
+      ...(flip && { flip }),
+    });
   }
 
   /** Files `preview`; `passing` errors are kept on screen until asked for again. */
@@ -108,8 +123,14 @@ export function scheduleModelPreviews({
   }
 
   return {
-    update(models: readonly Model[]) {
-      wanted = new Map(models.map((model) => [previewKey(model), model]));
+    update(models: readonly Model[], flip: FlipAxis | null = null) {
+      const flips = flip ? [null, flip] : [null];
+      // Every preview from above first: the worker answers in order, and the top side shows first.
+      wanted = new Map(
+        flips.flatMap((side) =>
+          models.map((model) => [previewKey(model, side), { model, flip: side }] as const),
+        ),
+      );
       for (const key of [...retryable.keys()]) {
         if (!wanted.has(key)) {
           retryable.delete(key);

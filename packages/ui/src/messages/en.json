@@ -914,7 +914,10 @@
       "shapes": "Covers only the area the closed shapes enclose on the model, leaving out the holes between them. The tool's centre reaches the area's edges, so it cuts up to its radius past them, but never into the model."
     },
     "boundaryShapesTip": "To machine only part of the model, select closed shapes around it, then pick “{option}”.",
-    "finishBoundaryWaterline": "Waterline contours follow the model's walls and stay on its outline: the margin and the whole stock only apply to parallel and spiral passes.",
+    "finishBoundaryWaterline": "Waterline contours follow the model's walls and stay on its outline: the margin and the whole stock only apply to parallel and spiral passes, or with “Finish shallow areas” on.",
+    "fillShallow": "Finish shallow areas",
+    "fillShallowHint": "After the contours, adds zig-zag passes along X, a step-over apart, where gentle slopes and flat areas would leave the contours further apart than that.",
+    "noFillShallowHint": "Flat areas between contours aren't cut, and gentle slopes can also be left uncut.",
     "finishing": {
       "parallel": "Parallel",
       "waterline": "Waterline",
@@ -922,7 +925,7 @@
     },
     "finishingHints": {
       "parallel": "Straight passes at an angle. Best on gentle slopes; steep faces along the passes come out rough.",
-      "waterline": "Contours at constant height, a step-down apart, so steep faces get as many passes as flat ones get few. Flat areas between contours aren't cut.",
+      "waterline": "Contours at constant height, a step-down apart, so steep faces get as many passes as flat ones get few.",
       "spiral": "One continuous cut spiralling over the model's outline, with no retracts."
     },
     "spiralStarts": {

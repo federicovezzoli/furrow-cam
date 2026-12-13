@@ -914,7 +914,10 @@
       "shapes": "Copre solo l'area del modello racchiusa dalle forme chiuse, esclusi i fori al loro interno. Il centro dell'utensile raggiunge i bordi dell'area, quindi taglia oltre i bordi fino al suo raggio, ma mai dentro il modello."
     },
     "boundaryShapesTip": "Per lavorare solo una parte del modello, seleziona le forme chiuse che la racchiudono, poi scegli «{option}».",
-    "finishBoundaryWaterline": "I contorni a Z costante seguono le pareti del modello e restano sul suo contorno: il margine e tutto il grezzo valgono solo per le passate parallele e a spirale.",
+    "finishBoundaryWaterline": "I contorni a Z costante seguono le pareti del modello e restano sul suo contorno: il margine e tutto il grezzo valgono solo per le passate parallele e a spirale, o con “Rifinisci le zone poco inclinate” attivo.",
+    "fillShallow": "Rifinisci le zone poco inclinate",
+    "fillShallowHint": "Dopo i contorni, aggiunge passate a zigzag lungo X, alla distanza impostata in «Sovrapposizione», dove sulle pendenze lievi e nelle zone piatte i contorni sarebbero più distanti.",
+    "noFillShallowHint": "Le zone piatte tra i contorni non vengono tagliate, e anche le pendenze lievi possono restare non tagliate.",
     "finishing": {
       "parallel": "Parallela",
       "waterline": "Curve di livello",
@@ -922,7 +925,7 @@
     },
     "finishingHints": {
       "parallel": "Passate diritte inclinate. Ideale sulle pendenze dolci; le facce ripide lungo le passate restano grezze.",
-      "waterline": "Contorni ad altezza costante, distanti una passata, così le facce ripide ricevono tante passate quante poche ne ricevono quelle piatte. Le zone piatte tra i contorni non vengono tagliate.",
+      "waterline": "Contorni ad altezza costante, distanti una passata, così le facce ripide ricevono tante passate quante poche ne ricevono quelle piatte.",
       "spiral": "Un unico taglio continuo a spirale sul contorno del modello, senza risalite."
     },
     "spiralStarts": {
