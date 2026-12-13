@@ -1,5 +1,15 @@
 # @furrow/ui
 
+## 0.14.0
+
+### Minor Changes
+
+- Waterline finishing has a new *Finish shallow areas* option, on when you pick waterline: after the contours, it adds passes a step-over apart on flat areas and gentle slopes, and it covers the margin or the whole stock too. Existing operations keep it off, so their toolpaths don't change. ([#711](https://github.com/federicovezzoli/furrow-cam/pull/711))
+
+### Patch Changes
+
+- Updated dependencies: @furrow/cam-core@0.31.0, @furrow/document@0.33.0
+
 ## 0.13.0
 
 ### Minor Changes
