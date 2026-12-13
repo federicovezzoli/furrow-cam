@@ -23,6 +23,31 @@ export function lineComment(text: string): string {
 }
 
 /**
+ * The longest comment line written: GRBL 1.1 reads at most 80 characters a
+ * line (#718), and a line number or a space may come before it.
+ */
+export const MAX_COMMENT_LINE = 72;
+
+/** `text` split at spaces into pieces of at most `width` characters, a longer word cut. */
+export function wrapText(text: string, width: number): string[] {
+  const pieces: string[] = [];
+  let current = "";
+  for (let word of oneLine(text).split(" ").filter(Boolean)) {
+    if (current && current.length + 1 + word.length <= width) {
+      current += ` ${word}`;
+      continue;
+    }
+    if (current) pieces.push(current);
+    while (word.length > width) {
+      pieces.push(word.slice(0, width));
+      word = word.slice(width);
+    }
+    current = word;
+  }
+  return current || pieces.length === 0 ? [...pieces, current] : pieces;
+}
+
+/**
  * Collects G-code lines, writing only the coordinates and feed that change.
  * Coordinates go in in stock coordinates and come out in work coordinates.
  * With a `rapidFeed`, rapids carry it as their `F`, for controllers that run
@@ -53,8 +78,10 @@ export class GcodeWriter {
     this.lines.push(text);
   }
 
+  /** `text` as comment lines of at most `MAX_COMMENT_LINE` characters. */
   comment(text: string) {
-    this.lines.push(this.write(text));
+    const width = MAX_COMMENT_LINE - this.write("").length;
+    for (const piece of wrapText(text, width)) this.lines.push(this.write(piece));
   }
 
   /** A custom block, verbatim; it may have moved the tool or changed modes. */
