@@ -20,7 +20,7 @@ import {
 } from "@furrow/document/fixtures";
 import { describe, expect, it } from "vitest";
 import { exportGcode, gcodeFileName } from "./export";
-import { oneFile } from "./export-test-utils";
+import { oneFile, unwrapComments } from "./export-test-utils";
 import { GcodeExportError } from "./post";
 
 function rectangle([x, y]: Point, width: number, height: number): Path {
@@ -213,8 +213,8 @@ describe("exportGcode", () => {
       ]);
       const [top, bottom] = files.map((file) => file.gcode);
       expect(top).toContain("(Two-sided: top side, cut first)");
-      expect(top).toContain(
-        "(Then turn the stock over by half a turn about its centre line along X, in place, and run the bottom side's file)",
+      expect(unwrapComments(top)).toContain(
+        "Then turn the stock over by half a turn about its centre line along X, in place, and run the bottom side's file",
       );
       expect(top).toContain("(Operation: Top rough)");
       expect(top).toContain(`(Operation: ${plate?.name})`);
@@ -251,15 +251,15 @@ describe("exportGcode", () => {
         };
         return exportGcode({ ...doc, stock }, "Owl", context).files.at(-1)?.gcode;
       };
-      expect(withPins([pinDrill, rough("bottom", "Bottom rough")])).toContain(
-        "(Before this file, turn the stock over by half a turn about its centre line along Y, onto its 2 locating pins of 6 mm, so the face that was underneath is on top)",
+      expect(unwrapComments(withPins([pinDrill, rough("bottom", "Bottom rough")]))).toContain(
+        "Before this file, turn the stock over by half a turn about its centre line along Y, onto its 2 locating pins of 6 mm, so the face that was underneath is on top",
       );
       // Pins set but never drilled: nothing to turn it over onto.
       for (const operations of [
         [rough("bottom", "Bottom rough")],
         [{ ...pinDrill, enabled: false }, rough("bottom", "Bottom rough")],
       ]) {
-        expect(withPins(operations)).toContain("along Y, in place, so the face");
+        expect(unwrapComments(withPins(operations))).toContain("along Y, in place, so the face");
       }
     });
 
@@ -287,12 +287,15 @@ describe("exportGcode", () => {
           (file) => file.gcode,
         );
         const fence =
-          "(Line up: push the stock's corner at the bottom-right, as it lies, into the fence corner, the XY zero at X-150 Y100 mm from it)";
-        expect(top).toContain(fence);
-        expect(top).toContain(
+          "Line up: push the stock's corner at the bottom-right, as it lies, into the fence corner, the XY zero at X-150 Y100 mm from it";
+        expect(unwrapComments(top)).toContain(fence);
+        expect(unwrapComments(top)).toContain(
           `along ${flipAxis.toUpperCase()}, back into the same fence corner, and run`,
         );
-        expect(bottom).toContain(fence);
+        expect(unwrapComments(bottom)).toContain(fence);
+        // GRBL reads at most 80 characters a line (#718).
+        for (const line of `${top}${bottom}`.split("\n"))
+          expect(line.length).toBeLessThanOrEqual(72);
         expect(bottom).toContain(
           `(The sides only meet if the stock is ${size} mm along ${along}: measure it)`,
         );

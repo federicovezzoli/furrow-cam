@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { byteLength, MAX_COMMENT_LINE } from "../format";
 import { GcodeExportError } from "../post";
-import { comment, GcodeWriter } from "./gcode-writer";
+import { comment, GcodeWriter, lineComment } from "./gcode-writer";
 
 function lines(out: GcodeWriter): string[] {
   return out.toString().trimEnd().split("\n");
@@ -69,6 +70,19 @@ describe("GcodeWriter", () => {
     out.rapid({ z: 5 });
     expect(lines(out)).toEqual(["(Start)", "G0 Z5", "G91 G0 Z10", "M0", "G0 Z5"]);
     expect(out.customBlocks).toEqual([{ label: "toolChange", first: 3, last: 4 }]);
+  });
+
+  it("wraps a long comment at spaces into lines of at most MAX_COMMENT_LINE bytes", () => {
+    const text = `Before this file, ${"turn the stock over ".repeat(8)}so the face is on top`;
+    for (const write of [comment, lineComment]) {
+      const out = new GcodeWriter([0, 0, 0], write);
+      out.comment(text);
+      const written = lines(out);
+      expect(written.length).toBeGreaterThan(1);
+      for (const line of written) expect(byteLength(line)).toBeLessThanOrEqual(MAX_COMMENT_LINE);
+      const unwrapped = written.map((line) => line.replace(/^\(|\)$|^; /g, "")).join(" ");
+      expect(unwrapped).toBe(text);
+    }
   });
 
   it("ends the program with a newline", () => {
