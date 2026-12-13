@@ -10,7 +10,7 @@ import type {
   Terrain,
   TerrainSettings,
 } from "@furrow/cam-core";
-import type { Message, Model } from "@furrow/document";
+import type { FlipAxis, Message, Model } from "@furrow/document";
 
 /**
  * Messages to and from the mesh worker (ADR-0004), which reads STL files and
@@ -21,7 +21,8 @@ import type { Message, Model } from "@furrow/document";
  *   (ADR-0029); the worker keeps the mesh for previews. A STEP file is first
  *   turned into an STL, sent back as `stl` to be stored instead (ADR-0072).
  * - `preview` draws the mesh `sha256`, rotated, as seen from above
- *   (`modelHeightmap`). The worker answers `missing` when it doesn't hold the
+ *   (`modelHeightmap`), or with `flip` as a two-sided project's bottom side
+ *   sees it, turned over about that axis. The worker answers `missing` when it doesn't hold the
  *   mesh; the request is then sent again with the file's `bytes`, which the
  *   worker checks against the hash.
  * - `terrain` fetches the elevation for the area `ring` and builds its mesh
@@ -40,6 +41,7 @@ export type MeshRequest =
       sha256: string;
       bounds: Box3;
       rotation: Rotation;
+      flip?: FlipAxis;
       bytes?: ArrayBuffer;
     }
   | {

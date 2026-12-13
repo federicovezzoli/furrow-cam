@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProjectDocument } from "@furrow/document";
 import { lazyWorker } from "@furrow/ui/lib/lazy-worker";
 import { useEffect, useState } from "react";
 import type { MeshRequest, MeshResponse } from "../lib/mesh-worker-protocol";
@@ -10,7 +11,7 @@ import { type ModelPreview, scheduleModelPreviews } from "../stores/model-previe
 /**
  * The previews of the open project's models, by `previewKey`, drawn in a Web
  * Worker (ADR-0004) while mounted and kept up to date as models are added,
- * turned or removed.
+ * turned or removed. A two-sided project's models are also drawn from below.
  */
 export function useModelPreviews(): ReadonlyMap<string, ModelPreview> {
   const documents = useDocumentStoreApi();
@@ -40,10 +41,15 @@ export function useModelPreviews(): ReadonlyMap<string, ModelPreview> {
         if (!stopped) setPreviews(next);
       },
     });
-    schedule.update(documents.getState().document.models);
-    const unsubscribe = documents.subscribe((state, previous) => {
-      if (state.document.models !== previous.document.models) {
-        schedule.update(state.document.models);
+    const update = ({ models, stock }: ProjectDocument) =>
+      schedule.update(models, stock.twoSided?.flipAxis ?? null);
+    update(documents.getState().document);
+    const unsubscribe = documents.subscribe(({ document }, { document: previous }) => {
+      if (
+        document.models !== previous.models ||
+        document.stock.twoSided?.flipAxis !== previous.stock.twoSided?.flipAxis
+      ) {
+        update(document);
       }
     });
     return () => {
