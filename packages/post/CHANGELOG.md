@@ -1,5 +1,13 @@
 # @furrow/post
 
+## 0.17.4
+
+### Patch Changes
+
+- The simulator no longer warns that the tool's position is unknown when a block homes Z (`$H` or `$HZ`) and then makes only X and Y rapids, such as to a probing location at a tool change. This assumes that Z homes upwards, clear of the stock. ([#708](https://github.com/federicovezzoli/furrow-cam/pull/708))
+- Long notes in a G-code file's header, such as a two-sided project's instructions for turning the stock over, are now split over several comment lines of at most 72 characters, so GRBL and FluidNC no longer stop on a line that is too long. ([#720](https://github.com/federicovezzoli/furrow-cam/pull/720))
+- Updated dependencies: @furrow/cam-core@0.31.0, @furrow/document@0.33.0
+
 ## 0.17.3
 
 ### Patch Changes

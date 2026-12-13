@@ -1,5 +1,17 @@
 # @furrow/cam-core
 
+## 0.31.0
+
+### Minor Changes
+
+- Waterline finishing has a new *Finish shallow areas* option, on when you pick waterline: after the contours, it adds passes a step-over apart on flat areas and gentle slopes, and it covers the margin or the whole stock too. Existing operations keep it off, so their toolpaths don't change. ([#711](https://github.com/federicovezzoli/furrow-cam/pull/711))
+
+### Patch Changes
+
+- On a two-sided project's bottom side, models are now drawn as seen from below, showing their real underside instead of their top surface turned over. ([#727](https://github.com/federicovezzoli/furrow-cam/pull/727))
+- Ramps into the stock along a short path now descend at the tool's plunge angle instead of running up to twice as far at the plunge rate. ([#726](https://github.com/federicovezzoli/furrow-cam/pull/726))
+- Updated dependencies: @furrow/document@0.33.0
+
 ## 0.30.0
 
 ### Minor Changes
