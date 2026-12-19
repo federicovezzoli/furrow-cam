@@ -21,6 +21,11 @@ const options = { safeZ: 5, entryClearance: 1 };
 const LEVELS = [-2, -4, -6];
 /** 40% of the 6 mm tool. */
 const STEP_OVER = 2.4;
+/**
+ * How far a cut point may sit off a lap and still be on it: arcs flatten to chords whose
+ * midpoints fall up to the chord tolerance (0.01 mm) inside the arc, plus rounding.
+ */
+const LAP_TOLERANCE = 2e-2;
 
 /** Whether the straight way from `a` to `b` comes within the tool's radius of the island. */
 function overIsland([ax = 0, ay = 0]: readonly number[], [bx = 0, by = 0]: readonly number[]) {
@@ -42,9 +47,9 @@ const offWallLap = ([x, y]: [number, number]) =>
 
 /** Where each start's first cut of a level is, which cuts full width. */
 const starting = {
-  centre: ([x, y]: [number, number]) => Math.hypot(x - 50, y - 50) <= STEP_OVER + 1e-2,
-  inside: ([x, y]: [number, number]) => Math.abs(Math.hypot(x - 50, y - 50) - 13) < 1e-2,
-  outside: (point: [number, number]) => offWallLap(point) < 1e-2,
+  centre: ([x, y]: [number, number]) => Math.hypot(x - 50, y - 50) <= STEP_OVER + LAP_TOLERANCE,
+  inside: ([x, y]: [number, number]) => Math.abs(Math.hypot(x - 50, y - 50) - 13) < LAP_TOLERANCE,
+  outside: (point: [number, number]) => offWallLap(point) < LAP_TOLERANCE,
 };
 
 function peel(
@@ -101,7 +106,7 @@ describe("peel clearing links", () => {
             distanceToSegment(point, [corner, corners[(i + 1) % corners.length] ?? corner]),
           ),
         ) - 4,
-      ) < 1e-2;
+      ) < LAP_TOLERANCE;
     expectNoWideCut(toolpath, LEVELS, STEP_OVER, onLap);
     expectNoLinkThroughStock(toolpath, pocketTool, 100, 40);
   });
