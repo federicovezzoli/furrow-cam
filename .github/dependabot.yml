@@ -23,5 +23,3 @@ updates:
         versions: [">=0.183.0"]
       - dependency-name: "@types/three"
         versions: [">=0.183.0"]
-      # Newer releases make peel clearing cut full width through a neck (#723).
-      - dependency-name: "clipper2-ts"
