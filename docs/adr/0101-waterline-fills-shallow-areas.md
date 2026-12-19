@@ -1,6 +1,6 @@
 # ADR-0101: Waterline finishing can fill the shallow areas between its contours
 
-- **Status:** Accepted
+- **Status:** Accepted; superseded in part by [ADR-0102](0102-waterline-laps-the-model-outline.md) (filling with the model boundary laps the model's outline)
 - **Date:** 2026-11-30
 - **Deciders:** Federico Vezzoli
 - **Related:** PRD-0005 (S10), ADR-0030, ADR-0035, ADR-0063, ADR-0073, ADR-0099; issue #700. Extends ADR-0039. Supersedes in part ADR-0064 (waterline keeps to the model's outline), when filling is on.
