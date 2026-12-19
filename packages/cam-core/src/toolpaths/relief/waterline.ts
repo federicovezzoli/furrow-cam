@@ -409,9 +409,10 @@ function densify(points: [number, number][], spacing: number): [number, number][
  * With `fillShallow` (ADR-0101), zig-zag passes along X a step-over apart
  * come after the contours, where those are further apart than that
  * (`shallowAreaSteps`), cut as parallel ones are. The tool stays down between
- * two only within the same shallow area, for up to two tool diameters. Within
- * shapes, laps along the area's edges come last (`edgeLaps`), on steep parts
- * too: contours stop short of an edge that runs along them.
+ * two only within the same shallow area, for up to two tool diameters. Laps
+ * along the area's edges come last (`edgeLaps`), on steep parts too: contours
+ * stop short of an edge that runs along them. They go round shapes, or with
+ * the model boundary, round the model's outline (ADR-0102).
  */
 export function* waterlineSteps(
   operation: ReliefFinishOperation,
@@ -568,7 +569,10 @@ export function* waterlineSteps(
       { zigzag: true, drop, link: (from, to) => shallow.link(within, from, to, maxLink) },
       { safeZ, from: found, to: 1 },
     );
-    edgeLaps(builder, tool, setup);
+    // With the model boundary, the area's edges are the model's outline,
+    // where contours along them stop up to a step-over short too (ADR-0102).
+    const lapped = params.boundary.type === "model" ? new CentreArea([area]) : within;
+    edgeLaps(builder, tool, { ...setup, within: lapped });
   }
   builder.retract();
   return { moves: builder.moves, warnings };

@@ -115,4 +115,5 @@ Statuses: `Proposed` · `Accepted` · `Rejected` · `Deprecated` · `Superseded 
 | [0098](0098-pocket-sides-on-a-profiles-outline-are-open.md) | Pockets can clear past their sides on an outside profile's outline | Accepted |
 | [0099](0099-3d-operations-within-shapes.md) | 3D operations can be limited to shapes, with the whole model's height map | Accepted |
 | [0100](0100-program-messages-in-one-place.md) | The program's messages show in the panel, or under the timeline without it | Accepted |
-| [0101](0101-waterline-fills-shallow-areas.md) | Waterline finishing can fill the shallow areas between its contours | Accepted |
+| [0101](0101-waterline-fills-shallow-areas.md) | Waterline finishing can fill the shallow areas between its contours | Accepted; superseded in part by ADR-0102 |
+| [0102](0102-waterline-laps-the-model-outline.md) | Waterline filling shallow areas laps the model's outline | Accepted |

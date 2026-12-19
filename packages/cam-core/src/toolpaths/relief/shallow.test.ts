@@ -61,6 +61,36 @@ function fillMoves(
 
 const ball: Tool = { ...ballEndMill, diameter: 3 };
 
+/** A ramp `width` long down along X to 20 mm deep (or `depth`), 20 mm along Y, the low edge at the outline. */
+function ramp(width: number, depth = 20): [Model, Float32Array] {
+  return [
+    placed(width, 20, depth),
+    new Float32Array([
+      ...[0, 0, 0, width, 0, -depth, width, 20, -depth],
+      ...[0, 0, 0, width, 20, -depth, 0, 20, 0],
+    ]),
+  ];
+}
+
+/** The most left above a 20 mm ramp `width` long, within 1.5 mm of its low edge, on a 0.1 mm grid. */
+function leftNearLowEdge(toolpath: Toolpath, tool: Tool, width: number) {
+  const columns = Math.round(width / 0.1);
+  const { heights } = simulateCuts(
+    { width, height: 20, thickness: 20 },
+    [{ tool, segments: segmentsOf(toolpath) }],
+    { columns, rows: 200, cellWidth: 0.1, cellHeight: 0.1 },
+  );
+  let worst = 0;
+  for (let row = 0; row < 200; row++) {
+    for (let column = 0; column < columns; column++) {
+      const x = (column + 0.5) * 0.1;
+      if (x < width - 1.5) continue;
+      worst = Math.max(worst, (heights[row * columns + column] as number) + (20 * x) / width);
+    }
+  }
+  return worst;
+}
+
 /** A 30 × 30 bump 10 mm high, 12 mm in radius, flat at its top and foot and 53° in between, on a flat floor. */
 const SIZE = 30;
 const HEIGHT = 10;
@@ -141,6 +171,7 @@ describe("waterline filling shallow areas", () => {
       for (const [model, mesh] of [
         [PYRAMID, pyramidMesh],
         [STEP, stepMesh],
+        ramp(10, 6),
       ] as const) {
         const toolpath = finish(tool, waterline(1), model, mesh);
         expectFeedsAboveModel(toolpath, tool, model, mesh, tolerance);
@@ -159,18 +190,84 @@ describe("waterline filling shallow areas", () => {
     }
   });
 
-  it("adds nothing to a model with no shallow areas", () => {
+  it("adds only laps round the model's outline to a model with no shallow areas", () => {
     // A ramp a V-bit follows with its tip, sloping more than the step-down over the step-over.
-    const ramp = placed(10, 10, 10);
-    const mesh = new Float32Array([
-      ...[0, 0, 0, 10, 0, -10, 10, 10, -10],
-      ...[0, 0, 0, 10, 10, -10, 0, 10, 0],
-    ]);
     const tool = { ...vBit, diameter: 6 };
-    const params = { stepOver: 20 };
-    expect(finish(tool, waterline(0.5), ramp, mesh, params)).toEqual(
-      finish(tool, waterline(0.5, false), ramp, mesh, params),
+    const moves = fillMoves(tool, 0.5, ...ramp(10, 10), { stepOver: 20 });
+    const onOutline = ([x, y]: readonly number[]) =>
+      [0, 10].some((v) => Math.abs((x as number) - v) < 1e-6) ||
+      [0, 20].some((v) => Math.abs((y as number) - v) < 1e-6);
+    const feeds = moves.filter(({ kind }, i) => kind === "feed" && moves[i - 1]);
+    expect(feeds.length).toBeGreaterThan(0);
+    for (const { to } of feeds) expect(onOutline(to)).toBe(true);
+  });
+
+  describe("laps the model's outline (#712, ADR-0102)", () => {
+    const parallel = { type: "parallel", angle: 0, direction: "zigzag" } as const;
+
+    it.each([
+      ["a 45° ramp, at 30% step-over", 20, 30],
+      ["a 69° ramp, still steep at 10% step-over", 7.5, 10],
+    ] as const)(
+      "leaves no more at its low edge than parallel passes, on %s",
+      (_, width, stepOver) => {
+        const [model, mesh] = ramp(width);
+        const left = (strategy: FinishingStrategy) =>
+          leftNearLowEdge(finish(ball, strategy, model, mesh, { stepOver }), ball, width);
+        const filled = left(waterline(0.5));
+        expect(filled).toBeLessThanOrEqual(left(parallel));
+        expect(filled).toBeLessThan(left(waterline(0.5, false)) - 0.1);
+      },
+      60_000,
     );
+
+    it.each([
+      ["a margin", { type: "margin", distance: 3 }, [-5, -5, 25, 25]],
+      ["the whole stock", { type: "stock" }, [-5, -5, 25, 25]],
+      [
+        "a margin, the stock's edge at the outline",
+        { type: "margin", distance: 3 },
+        [0, 0, 20, 20],
+      ],
+      ["the whole stock, its edge at the outline", { type: "stock" }, [0, 0, 20, 20]],
+    ] as const)(
+      "needs no laps within %s",
+      (_, boundary, [x0, y0, x1, y1]) => {
+        const [model, mesh] = ramp(20);
+        const stock = { min: [x0, y0] as [number, number], max: [x1, y1] as [number, number] };
+        const left = (strategy: FinishingStrategy) =>
+          leftNearLowEdge(
+            finish(ball, strategy, model, mesh, { stepOver: 30, boundary }, { stock }),
+            ball,
+            20,
+          );
+        expect(left(waterline(0.5))).toBeLessThanOrEqual(left(parallel));
+      },
+      60_000,
+    );
+
+    it("laps a model past the stock's edge without feeding below it", () => {
+      const [model, mesh] = ramp(20);
+      const stock = { min: [-5, -5] as [number, number], max: [18, 25] as [number, number] };
+      const toolpath = finish(ball, waterline(0.5), model, mesh, { stepOver: 30 }, { stock });
+      expectFeedsAboveModel(toolpath, ball, model, mesh, 0.005);
+      expect(leftNearLowEdge(toolpath, ball, 20)).toBeLessThan(0.6);
+    }, 30_000);
+
+    it("laps only where material is left, with rest machining", () => {
+      const [model, mesh] = ramp(20);
+      const first = finish(ball, waterline(0.5), model, mesh, { stepOver: 30 });
+      const rest = { cuts: [{ tool: ball, segments: segmentsOf(first) }], stock: null };
+      const again = finish(
+        ball,
+        waterline(0.5),
+        model,
+        mesh,
+        { stepOver: 30, rest: true },
+        { rest },
+      );
+      expect(again.moves.length).toBeLessThan(first.moves.length / 10);
+    }, 30_000);
   });
 
   it("retracts between separate shallow areas, however near", () => {
@@ -196,6 +293,9 @@ describe("waterline filling shallow areas", () => {
         if (to[2] > from[2]) end = from;
         continue;
       }
+      // The laps round the model's outline cross the slope on purpose (ADR-0102).
+      const lap = [0, 2].some((y) => Math.abs(from[1] - y) < 1e-6 && Math.abs(to[1] - y) < 1e-6);
+      if (lap) continue;
       // The plunge into the second area, from where the tool left the first.
       if (end && end[0] < 3 && to[0] > 3) {
         apart = Math.min(apart, Math.hypot(to[0] - end[0], to[1] - end[1]));
