@@ -78,7 +78,7 @@ const PLACED: Pick<Model, "bounds" | "placement"> = {
   placement: { rotation: [0, 0, 0], scale: 1, depth: 12, top: 0, position: [0, 0] },
 };
 
-function bounds(paths: Path[]) {
+function bounds(paths: Path[]): [number, number, number, number] {
   const points = paths.flatMap((path) => flattenPath(path));
   const xs = points.map(([x]) => x);
   const ys = points.map(([, y]) => y);
@@ -152,8 +152,10 @@ describe("modelFlatFaces", () => {
     );
     const { levels } = modelFlatFaces(mesh(strips), PLACED);
     expect(levels.length).toBeGreaterThan(1);
-    for (const { paths } of levels)
-      expect(bounds(paths)[2]! - bounds(paths)[0]!).toBeLessThanOrEqual(3);
+    for (const { paths } of levels) {
+      const [minX, , maxX] = bounds(paths);
+      expect(maxX - minX).toBeLessThanOrEqual(3);
+    }
   });
 
   it("reads a mesh whose triangles all face inwards as if they faced out", () => {

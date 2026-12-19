@@ -13,8 +13,7 @@ export type BSpline = {
 
 /** A cubic Bézier from the previous point, or a line when the spline has degree 1. */
 export type SplineSegment =
-  | { kind: "line"; to: Point }
-  | { kind: "cubic"; c1: Point; c2: Point; to: Point };
+  { kind: "line"; to: Point } | { kind: "cubic"; c1: Point; c2: Point; to: Point };
 
 /** Halvings of a rational or high-degree piece before its cubic is accepted as it is. */
 const MAX_SUBDIVISIONS = 12;

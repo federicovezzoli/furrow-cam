@@ -8,8 +8,7 @@ import type { MeshRequest, MeshResponse } from "../lib/mesh-worker-protocol";
  * side, to draw it as it will be cut, or why it can't be shown.
  */
 export type ModelPreview =
-  | { heightmap: Heightmap | null; error?: never }
-  | { error: Translatable; heightmap?: never };
+  { heightmap: Heightmap | null; error?: never } | { error: Translatable; heightmap?: never };
 
 type PreviewRequest = Omit<Extract<MeshRequest, { kind: "preview" }>, "id">;
 
