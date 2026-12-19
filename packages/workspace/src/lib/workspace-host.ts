@@ -58,8 +58,7 @@ export type VersionRow = {
  * autosave stops.
  */
 export type SaveResult =
-  | { updatedAt: Date; error?: never }
-  | { error: Translatable; retryable?: boolean };
+  { updatedAt: Date; error?: never } | { error: Translatable; retryable?: boolean };
 
 /** The project's versions after an action on them, newest first, or why the action failed. */
 export type VersionsResult = { versions: VersionRow[]; error?: never } | { error: Translatable };

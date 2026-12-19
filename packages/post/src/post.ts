@@ -42,11 +42,7 @@ export type SideSetup = {
 
 /** The custom blocks, as warnings name them. */
 export type BlockLabel =
-  | "programStart"
-  | "toolChangePad"
-  | "toolChange"
-  | "operationStart"
-  | "programEnd";
+  "programStart" | "toolChangePad" | "toolChange" | "operationStart" | "programEnd";
 
 /** Lines `first` to `last` (1-based) of a program: one custom block, named by `label`. */
 export type CustomBlock = { label: BlockLabel; first: number; last: number };

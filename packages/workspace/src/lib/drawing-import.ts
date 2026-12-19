@@ -26,8 +26,7 @@ export const DRAWING_FILE_TOO_LARGE: Message = {
 
 /** A parsed SVG or DXF file, by its file name, still to be imported. */
 export type DrawingFile =
-  | { kind: "svg"; svg: SvgDocument; name: string }
-  | { kind: "dxf"; dxf: DxfDocument; name: string };
+  { kind: "svg"; svg: SvgDocument; name: string } | { kind: "dxf"; dxf: DxfDocument; name: string };
 
 /** Whether `error` says why a drawing file can't be imported. */
 export function isDrawingImportError(error: unknown): error is SvgImportError | DxfImportError {

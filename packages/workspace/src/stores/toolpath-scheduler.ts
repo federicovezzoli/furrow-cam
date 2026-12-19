@@ -75,11 +75,7 @@ export type ProgramPlayback = { side: StockSide | null; steps: ProgramStep[] } &
 );
 
 export type ToolpathMessage =
-  | ToolpathRequest
-  | ToolpathCancel
-  | ToolpathRetain
-  | ToolpathMachine
-  | GcodeExportRequest;
+  ToolpathRequest | ToolpathCancel | ToolpathRetain | ToolpathMachine | GcodeExportRequest;
 
 /** How many times an export is made again for edits before it gives up (#252). */
 const MAX_EXPORT_RESTARTS = 5;
