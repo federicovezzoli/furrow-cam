@@ -1,5 +1,13 @@
 # @furrow/post
 
+## 0.17.5
+
+### Patch Changes
+
+- The simulator and the export check now read a homing command followed straight away by a comment, such as `$HZ(home)` or `$HZ;home`, as homing only the axes it names, instead of losing the tool's whole position. ([`0a2e2bf`](https://github.com/federicovezzoli/furrow-cam/commit/0a2e2bf5505e6fc60dd65c07ce685d0ba794e813))
+- The simulator now warns only about the probe, not also the `$HZ` before it, when a move after probing needs the Z the probe lost. ([`bcc19bc`](https://github.com/federicovezzoli/furrow-cam/commit/bcc19bcdcdd73b4f69c1af8c949ce26ff189bb52))
+- Updated dependencies: @furrow/cam-core@0.31.1
+
 ## 0.17.4
 
 ### Patch Changes
