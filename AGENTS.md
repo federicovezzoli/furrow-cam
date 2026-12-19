@@ -88,7 +88,6 @@ components/       shared web-only UI; lib/, hooks/: shared, feature-agnostic cod
 ## Gotchas
 
 - **Prisma is pinned to 7.x**: Better Auth does not support Prisma 8 yet, and npm's `latest` tag may point at a Prisma 8 release candidate.
-- **clipper2-ts is pinned to 2.0.1-19** (`packages/cam-core/package.json`): later releases change Clipper2's path order and offsets, and peel clearing then cuts full width through a neck (#723). Lift the pin with #723, and remove the `clipper2-ts` ignore entry in `.github/dependabot.yml` with it.
 - **three.js is pinned to 0.182** (`three` and `@types/three` in the `pnpm-workspace.yaml` catalog): React Three Fiber 9 creates a `THREE.Clock`, which r183 deprecated, so newer releases log a warning on every page load. Lift the pin with R3F 10, and remove the two `three` ignore entries in `.github/dependabot.yml` with it.
 - **Next.js 16**: `proxy.ts` replaces `middleware.ts`; with `cacheComponents` enabled, request data (`headers()`, `cookies()`, sessions) must be read inside `<Suspense>`. Read `apps/web/node_modules/next/dist/docs/` for current APIs (see `apps/web/AGENTS.md`).
 - **Turborepo strict env mode** hides undeclared environment variables from tasks.
