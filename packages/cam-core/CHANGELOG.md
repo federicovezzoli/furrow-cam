@@ -1,5 +1,12 @@
 # @furrow/cam-core
 
+## 0.31.1
+
+### Patch Changes
+
+- Move the geometry kernel to Clipper2 3.0.0 (`clipper2-ts`). Contours can start at a different point or run in a different order, and relief roughing rings follow the model's nearly flat concave corners more closely, so exported programs change slightly. Peel clearing still never cuts wider than the step-over, through a neck too. ([`2d51dd4`](https://github.com/federicovezzoli/furrow-cam/commit/2d51dd4079237651f7135d76489fa2fb2cfa4ba6))
+- Waterline finishing with *Finish shallow areas* on and the model boundary now ends with a lap round the model's outline, as it already did round shapes. A steep face running down to the outline no longer keeps a ridge where the last contour stopped short of the edge: on a 45° ramp with a 3 mm ball and a 30% step-over, up to 0.57 mm is left at the low edge instead of 0.99 mm, less than parallel passes leave. Waterline with filling off, within shapes, a margin or the whole stock, and parallel and spiral finishing are unchanged (ADR-0102). ([`c5d3aea`](https://github.com/federicovezzoli/furrow-cam/commit/c5d3aeac292bfae41a6b325b13927c0c342faf18))
+
 ## 0.31.0
 
 ### Minor Changes

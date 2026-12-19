@@ -1,5 +1,11 @@
 # @furrow/desktop
 
+## 0.38.1
+
+### Patch Changes
+
+- Updated dependencies: @furrow/cam-core@0.31.1, @furrow/workspace@0.38.1, @furrow/ui@0.14.1
+
 ## 0.38.0
 
 ### Patch Changes
