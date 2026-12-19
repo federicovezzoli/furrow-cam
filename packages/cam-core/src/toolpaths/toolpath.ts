@@ -8,8 +8,7 @@ import type { ToolpathMessage } from "./messages";
  * at its feed rate.
  */
 export type ToolpathMove =
-  | { kind: "rapid"; to: Vec3 }
-  | { kind: "feed"; to: Vec3; feedRate: number };
+  { kind: "rapid"; to: Vec3 } | { kind: "feed"; to: Vec3; feedRate: number };
 
 /**
  * The moves of one operation (ADR-0004: derived, never stored). The first move

@@ -4,8 +4,7 @@ import { NUMBER_PATTERN } from "./number";
 
 /** A line or cubic Bézier in SVG user units; arcs and quadratics are converted to cubics. */
 export type RawSegment =
-  | { kind: "line"; to: Point }
-  | { kind: "cubic"; c1: Point; c2: Point; to: Point };
+  { kind: "line"; to: Point } | { kind: "cubic"; c1: Point; c2: Point; to: Point };
 
 export type RawSubpath = { start: Point; segments: RawSegment[]; closed: boolean };
 

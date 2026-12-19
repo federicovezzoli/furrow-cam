@@ -81,8 +81,7 @@ const exists = (path: string) =>
 export type ClientStatus = "absent" | "ready" | "added" | "unreadable";
 
 type Config =
-  | { status: "ready" | "added"; json: Record<string, unknown> }
-  | { status: "unreadable" };
+  { status: "ready" | "added"; json: Record<string, unknown> } | { status: "unreadable" };
 
 async function readConfig({ config, key }: McpClient): Promise<Config> {
   let text: string;
