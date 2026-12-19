@@ -339,7 +339,6 @@ describe("programCuts", () => {
     // Anything else that moves Z or loses it ends that.
     for (const [line, word] of [
       [macro, macro],
-      ["G38.2 Z-10 F50", "G38.2"],
       ["G53 G0 Z-50", "G53"],
       ["G10 L2 P1 Z-50", null],
       ["G92 Z0", "G92"],
@@ -380,6 +379,46 @@ describe("programCuts", () => {
         { line: 4, code: "unknownPosition", word: "$LocalFS/Run=probe-xyz.nc" },
       ]);
     }
+  });
+
+  it("reports the probe, not homing Z before it, where a move needs Z", () => {
+    const macro = "$LocalFS/Run=probe-xyz.nc";
+    const warnings = (...lines: string[]) => programCuts(program(...lines), STOCK).warnings;
+    const lost = (line: number, word: string) => ({ line, code: "unknownPosition", word });
+    expect(warnings("$HZ", "G38.2 Z-10 F50", "G0 X20")).toEqual([lost(5, "G38.2")]);
+    expect(warnings("$HZ", "G38.2 Z-10 F50", "G0 X20 Z-2")).toEqual([lost(5, "G38.2")]);
+
+    // The issue's tool-change block: Z zero at the bed, the retract ends below the stock top.
+    const bed: Stock = { ...STOCK, thickness: 18, zOrigin: "machine_bed" };
+    const block = (...home: string[]) =>
+      programCuts(
+        [TOOL, "G0 Z30", "G0 X10 Y10", ...home, "G0 X10 Y10", "G38.2 Z-110 F200", "G0 Z10"].join(
+          "\n",
+        ),
+        bed,
+      ).warnings;
+    expect(block("$HZ")).toEqual([lost(6, "G38.2")]);
+    expect(block()).toEqual([lost(5, "G38.2")]);
+
+    // Homing that lost X or Y too still says why those are unknown.
+    expect(warnings("$H", "G38.2 Z-10 F50", "G0 X10 Y10 Z-2")).toEqual([
+      lost(4, "$H"),
+      lost(5, "G38.2"),
+    ]);
+    expect(warnings("$HXZ", "G38.2 Z-10 F50", "G0 X20 Y10 Z-2")).toEqual([
+      lost(4, "$HXZ"),
+      lost(5, "G38.2"),
+    ]);
+    expect(warnings(macro, "$HZ", "G38.2 Z-10 F50", "G0 X20")).toEqual([
+      lost(4, macro),
+      lost(6, "G38.2"),
+    ]);
+    // Without a probe of Z, homing is still what lost Z.
+    expect(warnings("$HZ", "G0 X20", "G0 Z-2")).toEqual([lost(4, "$HZ")]);
+    expect(warnings("$HZ", "G38.2 X-10 F50", "G0 X20 Z-2")).toEqual([
+      lost(4, "$HZ"),
+      lost(5, "G38.2"),
+    ]);
   });
 
   it("doesn't warn of a lost position the post's rise and XY rapid find again above the stock", () => {

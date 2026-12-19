@@ -32,6 +32,8 @@ export type ProgramWarning = {
    * into it. Finding the position again above the stock, such as by a retract
    * after probing, or a rise and then an XY rapid, isn't worth a warning, nor
    * is an XY rapid straight after homing Z, taken to end clear of the stock.
+   * A probe of Z straight after homing that lost only Z (`$HZ`) is what lost
+   * Z, so homing isn't warned of as well.
    */
   code: "unsupported" | "unknownPosition";
   /** The word as read, e.g. `G53` or `A10`. */
@@ -135,6 +137,8 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
    * the tool is still in the stock.
    */
   let homedZ = false;
+  /** The loss of homing that lost Z alone (`$HZ`): a probe of Z while `homedZ` replaces it. */
+  let homingLoss: ProgramWarning | null = null;
   let motion: 0 | 1 | 2 | 3 | null = null;
   let relative = false;
   let scale = 1;
@@ -145,9 +149,13 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
     const number = i + 1;
     const command = controllerCommand(text);
     if (command) {
-      losses.push({ line: number, code: "unknownPosition", word: command.word });
+      const loss: ProgramWarning = { line: number, code: "unknownPosition", word: command.word };
+      losses.push(loss);
       position = forget(position, command.loses);
-      if (command.loses(2)) homedZ = command.homes;
+      if (command.loses(2)) {
+        homedZ = command.homes;
+        homingLoss = command.homes && !command.loses(0) && !command.loses(1) ? loss : null;
+      }
       continue;
     }
     const line = readLine(text, number);
@@ -214,6 +222,8 @@ export function programCuts(gcode: string, stock: Stock): ProgramCuts {
       }
     }
 
+    // The probe is what lost Z now: homing that lost only Z no longer explains anything.
+    if (probe && named(2) && homedZ) losses = losses.filter((loss) => loss !== homingLoss);
     // A Z move, probe or offset, or a lost position: Z is no longer where homing left it.
     if (lost || named(2)) homedZ = false;
     if (lost) {
