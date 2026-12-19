@@ -355,6 +355,33 @@ describe("programCuts", () => {
     expect(warnings("$HZ", "G0 Z5", "G38.2 Z-10 F50", "G0 X20")).toEqual([lost(6, "G38.2")]);
   });
 
+  it("reads a $ command up to a comment right after it (#709)", () => {
+    const warnings = (...lines: string[]) => programCuts(program(...lines), STOCK).warnings;
+    for (const home of ["$HZ(home)", "$HZ;home", "$HZ ; home"]) {
+      // Homing Z keeps X and Y.
+      expect(warnings(home, "G0 Z5", "G1 X20 F300", "M30")).toEqual([]);
+      expect(warnings(home, "G0 X20")).toEqual([]);
+      // The warning names the command, not its comment.
+      expect(warnings(home, "G0 X20 Y20", "G0 Z-2")).toEqual([
+        { line: 4, code: "unknownPosition", word: "$HZ" },
+      ]);
+    }
+    for (const macro of [
+      "$LocalFS/Run=probe-xyz.nc(probe)",
+      "$LocalFS/Run=probe-xyz.nc;probe",
+      "$LocalFS/Run=probe-xyz.nc ; probe",
+    ]) {
+      // A macro still may move anywhere.
+      expect(readError(program(macro, "G0 Z20", "G1 X20 F300"))).toEqual({
+        line: 6,
+        reason: "unknownStart",
+      });
+      expect(warnings(macro, "G0 X20")).toEqual([
+        { line: 4, code: "unknownPosition", word: "$LocalFS/Run=probe-xyz.nc" },
+      ]);
+    }
+  });
+
   it("doesn't warn of a lost position the post's rise and XY rapid find again above the stock", () => {
     const macro = "$LocalFS/Run=probe-xyz.nc";
     const stocks: Stock[] = [
