@@ -227,4 +227,62 @@ describe("terrainMesh", () => {
       /terrain.noData/,
     );
   });
+
+  describe("with a lowest altitude (PRD-0014 T10)", () => {
+    const ring = rectangle(4000, 2000);
+    const plan = planTerrain(ring, SMALL, 14);
+    const tiles = tilesOf(plan.tiles, cone);
+    const withLowest = (lowest: number | null) =>
+      terrainMesh(ring, plan, { ...SETTINGS, lowest }, tiles);
+
+    /** The highest vertex's z at each x, y of `stl`: the top's, wherever it has one. */
+    function tops(stl: Uint8Array) {
+      const { positions } = parseStl(stl);
+      const top = new Map<string, number>();
+      for (let k = 0; k < positions.length; k += 3) {
+        const key = `${positions[k]},${positions[k + 1]}`;
+        top.set(key, Math.max(top.get(key) ?? -Infinity, positions[k + 2] as number));
+      }
+      return top;
+    }
+
+    it("flattens every height below it onto the base, and keeps the relief above", () => {
+      const plain = terrain(ring);
+      const result = withLowest(600);
+      expect(closed(result.stl)).toBe(true);
+      // The heights reported stay the area's own.
+      expect(result.heights).toEqual(plain.heights);
+      const [low, high] = result.heights;
+      const mmPerMetre = (200 / 4000) * 1.5;
+      expect(result.size[2]).toBeCloseTo((high - 600) * mmPerMetre + 3, 3);
+
+      // Each top vertex of the plain mesh, mapped to the flattened one at the same x, y.
+      const drop = (600 - low) * mmPerMetre;
+      const flattened = tops(result.stl);
+      let flat = 0;
+      let above = 0;
+      for (const [key, z] of tops(plain.stl)) {
+        // The bottom's own vertices, where it's split around a centroid, have no top.
+        if (z === 0) continue;
+        const expected = Math.max(z - drop, 3);
+        expect(flattened.get(key)).toBeCloseTo(expected, 3);
+        if (z - drop > 3) above++;
+        else flat++;
+      }
+      expect(flat).toBeGreaterThan(0);
+      expect(above).toBeGreaterThan(0);
+    });
+
+    it("changes nothing when unset or below the lowest point", () => {
+      const plain = terrain(ring).stl;
+      expect(withLowest(null).stl).toEqual(plain);
+      expect(withLowest(-50).stl).toEqual(plain);
+    });
+
+    it("makes a slab of the base's thickness above the highest point", () => {
+      const result = withLowest(5000);
+      expect(closed(result.stl)).toBe(true);
+      expect(result.size[2]).toBeCloseTo(3, 6);
+    });
+  });
 });

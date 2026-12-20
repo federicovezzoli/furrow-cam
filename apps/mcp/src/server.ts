@@ -307,7 +307,7 @@ export function createServer(projects: Projects = createProjects(), library = li
     "import_terrain",
     {
       title: "Make a terrain from a map area",
-      description: `Makes a relief model of a real place from open elevation data and adds it to a project as a model, as the app's Terrain from a map does: placed at the chosen size, centred on the stock, its top at the stock top, then machined like any model (add_relief_rough, add_relief_finish). The area is a rectangle or ellipse (a square or circle has equal sides) about a centre, or a ring of points. The centre is latitude and longitude ("45.92, 9.39") or a full Google Maps or OpenStreetMap link; place names are not searched, so give coordinates you know or ask the user for a link. At most ${MAX_TERRAIN_SPAN / 1000} km across. This is the one tool that uses the network: it downloads the area's elevation tiles from Mapterhorn (tiles.mapterhorn.com), which receives the user's IP address and which tiles they are, and nothing else. Detail is as fine as the STL limits allow. Returns the model's id, size in mm, lowest and highest heights in metres, detail (ground metres and mm per cell), the credit the data asks for (give it to the user), and the project summary.`,
+      description: `Makes a relief model of a real place from open elevation data and adds it to a project as a model, as the app's Terrain from a map does: placed at the chosen size, centred on the stock, its top at the stock top, then machined like any model (add_relief_rough, add_relief_finish). The area is a rectangle or ellipse (a square or circle has equal sides) about a centre, or a ring of points. The centre is latitude and longitude ("45.92, 9.39") or a full Google Maps or OpenStreetMap link; place names are not searched, so give coordinates you know or ask the user for a link. At most ${MAX_TERRAIN_SPAN / 1000} km across. This is the one tool that uses the network: it downloads the area's elevation tiles from Mapterhorn (tiles.mapterhorn.com), which receives the user's IP address and which tiles they are, and nothing else. Detail is as fine as the STL limits allow. Returns the model's id, size in mm, lowest and highest heights in metres (as sampled, before any flattening), the altitude it is flat below if given, detail (ground metres and mm per cell), the credit the data asks for (give it to the user), and the project summary.`,
       inputSchema: {
         path: projectPath,
         centre: z
@@ -351,6 +351,12 @@ export function createServer(projects: Projects = createProjects(), library = li
           .min(TERRAIN_BASE.min)
           .default(TERRAIN_BASE.initial)
           .describe("The model's thickness under its lowest point, in mm."),
+        lowest: z
+          .number()
+          .optional()
+          .describe(
+            "An altitude in metres above sea level below which the terrain is flat, on the base, for lakes and coasts (0 flattens the sea floor). Leave it out to keep every height.",
+          ),
         stl: z
           .string()
           .optional()
