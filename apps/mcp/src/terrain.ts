@@ -30,6 +30,8 @@ export type TerrainRequest = {
   longestSide?: number;
   exaggeration: number;
   base: number;
+  /** The altitude in metres below which the terrain is flat, for lakes and coasts (PRD-0014 T10). */
+  lowest?: number;
   /** An absolute path to also write the STL to (PRD-0014 T8). */
   stl?: string;
   overwrite?: boolean;
@@ -121,6 +123,7 @@ export async function importTerrain(
     longestSide,
     exaggeration: request.exaggeration,
     base: request.base,
+    lowest: request.lowest,
   };
   const webp = await imageDecoder("webp");
   const decode = async (bytes: ArrayBuffer) => (await webp(bytes)).data;
@@ -166,6 +169,7 @@ export async function importTerrain(
     id,
     size: terrain.size.map(tenths),
     heights: terrain.heights.map(Math.round),
+    ...(request.lowest !== undefined && { lowest: request.lowest }),
     detail: {
       groundMetres: tenths(terrain.cellMetres),
       mmPerCell:

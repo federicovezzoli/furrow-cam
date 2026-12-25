@@ -52,6 +52,7 @@ import {
   useDocumentStoreApi,
   useWorkspaceStoreApi,
 } from "../providers/workspace-stores";
+import { Checkbox } from "./checkbox";
 import { RibbonButton } from "./ribbon";
 import { TerrainSearch } from "./terrain-search";
 
@@ -139,6 +140,8 @@ function TerrainDialog({ onClose }: { onClose: () => void }) {
   const [side, setSide] = useState<number | null>(null);
   const [exaggeration, setExaggeration] = useState(TERRAIN_EXAGGERATION.initial);
   const [base, setBase] = useState(TERRAIN_BASE.initial);
+  /** The altitude in metres below which the terrain is flat, or `null` to keep every height (T10). */
+  const [lowest, setLowest] = useState<number | null>(null);
   /** Tiles fetched so far, then `saving` while the model is stored in the project. */
   const [progress, setProgress] = useState<{ done: number; total: number } | "saving" | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -148,8 +151,8 @@ function TerrainDialog({ onClose }: { onClose: () => void }) {
   const plan = planned && "plan" in planned ? planned.plan : null;
   const longestSide = side ?? (plan ? fittingSide(stock, plan.span) : null);
   const settings = useMemo(
-    () => (longestSide ? { longestSide, exaggeration, base } : null),
-    [longestSide, exaggeration, base],
+    () => (longestSide ? { longestSide, exaggeration, base, lowest } : null),
+    [longestSide, exaggeration, base, lowest],
   );
   // The 3D preview, its size and its height range, made again once the settings stop changing.
   const preview = useMeshPreview(
@@ -275,6 +278,8 @@ function TerrainDialog({ onClose }: { onClose: () => void }) {
                           setRing(next);
                           // A moved area is as large as before: the size typed for it stays.
                           if (!moved) setSide(null);
+                          // Another place has other heights: an altitude picked for this one goes.
+                          setLowest(null);
                           setError(null);
                           // Drawn or moved: back to browsing the map.
                           setShape(null);
@@ -389,6 +394,40 @@ function TerrainDialog({ onClose }: { onClose: () => void }) {
                 disabled={generating}
                 onValueChange={setBase}
               />
+              {/* Offered once the area's heights are known, which bound the altitude. */}
+              {shown && (
+                <>
+                  <Checkbox
+                    id="terrain-flat"
+                    label={t("flatBelow")}
+                    hint={t("flatBelowHint")}
+                    checked={lowest !== null}
+                    disabled={generating}
+                    // Sea level to start with, where the sea floor is what goes flat, else the
+                    // lowest point, from which the altitude is raised.
+                    onChange={(on) => {
+                      const [low, high] = shown.heights;
+                      setLowest(
+                        on ? Math.min(Math.max(0, Math.round(low)), Math.ceil(high)) : null,
+                      );
+                    }}
+                  />
+                  {lowest !== null && (
+                    <NumberField
+                      id="terrain-lowest"
+                      label={t("lowest")}
+                      layout="inline"
+                      quantity="number"
+                      suffix="m"
+                      min={Math.floor(shown.heights[0])}
+                      max={Math.ceil(shown.heights[1])}
+                      value={lowest}
+                      disabled={generating}
+                      onValueChange={setLowest}
+                    />
+                  )}
+                </>
+              )}
               <div className="grid gap-0.5 text-muted-foreground" aria-live="polite">
                 {summary.length > 0 ? (
                   summary.map((line) => <p key={line}>{line}</p>)
