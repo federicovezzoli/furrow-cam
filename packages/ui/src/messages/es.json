@@ -850,6 +850,7 @@
       "patternNoClosedPath": "La selección no tiene trazados cerrados que rellenar.",
       "modelDrawingsFailed": "No se pudieron crear los dibujos del modelo. Inténtalo de nuevo.",
       "noModelFaces": "Este modelo no tiene ninguna cara hacia arriba: no hay nada que dibujar.",
+      "noModelFacesBottom": "Este modelo no tiene ninguna cara orientada hacia abajo, así que no hay nada que dibujar en la cara inferior.",
       "modelChanged": "El modelo cambió mientras se creaban sus dibujos. Inténtalo de nuevo."
     },
     "terrain": {
@@ -1493,10 +1494,11 @@
     "removeTitle": "También quita {count, plural, one {la operación} other {las # operaciones}} que lo mecanizan",
     "remove": "Quitar modelo",
     "drawings": "Dibujos",
-    "drawingsHint": "Crea un dibujo de los niveles planos del modelo, una capa por profundidad, y de su contorno, para mecanizarlo con vaciados, perfiles y taladrados. El dibujo se queda donde está ahora el modelo: no lo sigue.",
+    "drawingsHint": "Crea un dibujo de los niveles planos del modelo, una capa por profundidad, y de su contorno, para mecanizarlo con vaciados, perfiles y taladrados. El dibujo se queda donde está ahora el modelo: no lo sigue. En la cara inferior de un proyecto a dos caras, dibuja las caras orientadas hacia abajo, medidas desde la cara inferior.",
     "makeDrawings": "Dibujos del modelo",
     "outlineLayer": "Contorno",
-    "outlineOnly": "El modelo no tiene caras planas: el dibujo solo contiene su contorno."
+    "outlineOnly": "El modelo no tiene caras planas: el dibujo solo contiene su contorno.",
+    "bottomDrawingName": "{fileName}, cara inferior"
   },
   "Drawing": {
     "closeLabel": "Cerrar propiedades del dibujo",

@@ -850,6 +850,7 @@
       "patternNoClosedPath": "La sélection n'a aucun tracé fermé à remplir.",
       "modelDrawingsFailed": "Les dessins du modèle n'ont pas pu être créés. Réessayez.",
       "noModelFaces": "Ce modèle n'a aucune face tournée vers le haut : il n'y a rien à dessiner.",
+      "noModelFacesBottom": "Ce modèle n'a aucune face tournée vers le bas : il n'y a donc rien à dessiner sur la face inférieure.",
       "modelChanged": "Le modèle a changé pendant la création de ses dessins. Réessayez."
     },
     "terrain": {
@@ -1493,10 +1494,11 @@
     "removeTitle": "Retire aussi {count, plural, one {l’opération qui l’usine} other {les # opérations qui l’usinent}}",
     "remove": "Retirer le modèle",
     "drawings": "Dessins",
-    "drawingsHint": "Crée un dessin des niveaux plats du modèle, un calque par profondeur, et de sa silhouette, pour l'usiner avec des poches, des contours et des perçages. Le dessin reste là où se trouve le modèle maintenant : il ne le suit pas.",
+    "drawingsHint": "Crée un dessin des niveaux plats du modèle, un calque par profondeur, et de sa silhouette, pour l'usiner avec des poches, des contours et des perçages. Le dessin reste là où se trouve le modèle maintenant : il ne le suit pas. Sur la face inférieure d'un projet double face, il dessine les faces tournées vers le bas, mesurées depuis la face inférieure.",
     "makeDrawings": "Dessins du modèle",
     "outlineLayer": "Silhouette",
-    "outlineOnly": "Le modèle n'a pas de faces planes : le dessin ne contient que sa silhouette."
+    "outlineOnly": "Le modèle n'a pas de faces planes : le dessin ne contient que sa silhouette.",
+    "bottomDrawingName": "{fileName}, face inférieure"
   },
   "Drawing": {
     "closeLabel": "Fermer les propriétés du dessin",

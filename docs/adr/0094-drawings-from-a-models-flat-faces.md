@@ -1,6 +1,6 @@
 # ADR-0094: Drawings from a model's flat faces; STEP models keep their faces
 
-- **Status:** Accepted
+- **Status:** Accepted; superseded in part by ADR-0103
 - **Date:** 2026-11-23
 - **Deciders:** Federico Vezzoli
 - **Related:** PRD-0005 (S14), ADR-0004, ADR-0029, ADR-0055, ADR-0067, ADR-0072, ADR-0078; issue #665. Supersedes in part ADR-0072 (the STEP file's faces are no longer lost on import).

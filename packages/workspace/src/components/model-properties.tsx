@@ -25,6 +25,7 @@ import { useWorkspaceHost } from "../providers/workspace-host";
 import {
   useDocumentStore,
   useDocumentStoreApi,
+  useWorkspaceStore,
   useWorkspaceStoreApi,
 } from "../providers/workspace-stores";
 import { gestureHandlers } from "../stores/gesture-handlers";
@@ -51,7 +52,8 @@ const AXES = ["X", "Y", "Z"] as const;
  * quarter turns, size (with the size in the file), depth, the border *Fit to
  * stock* leaves, position from the zero and how far its top sits below the
  * stock top, each an undoable edit. Says that it is cut from the top only (S3).
- * Makes a drawing of its flat levels and outline (ADR-0094).
+ * Makes a drawing of its flat levels and outline (ADR-0094), of the side in
+ * view in a two-sided project (ADR-0103).
  */
 export function ModelProperties({ modelId }: { modelId: string }) {
   const store = useDocumentStoreApi();
@@ -59,6 +61,7 @@ export function ModelProperties({ modelId }: { modelId: string }) {
   const model = useDocumentStore((s) => s.document.models.find(({ id }) => id === modelId));
   const units = useDocumentStore((s) => s.document.units);
   const stock = useDocumentStore((s) => s.document.stock);
+  const viewed = useWorkspaceStore((s) => s.side);
   const operationCount = useDocumentStore((s) => modelOperations(s.document, modelId).length);
   const t = useTranslations("Model");
   const translate = useTranslations();
@@ -68,12 +71,16 @@ export function ModelProperties({ modelId }: { modelId: string }) {
   // One at a time, so a second click doesn't add the drawing twice.
   const [drawing, startDrawing] = useTransition();
   if (!model) return null;
+  const { fileName } = model;
 
   function makeDrawings() {
     startDrawing(async () => {
+      const side = stock.twoSided ? viewed : "top";
       const result = await drawingsFromModel(modelId, t("outlineLayer"), {
         meshes,
         document: store,
+        side,
+        name: side === "bottom" ? t("bottomDrawingName", { fileName }) : undefined,
       });
       if (!result.ok) {
         void alert(formatMessage(translate, result.error));

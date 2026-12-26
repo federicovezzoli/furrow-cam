@@ -4,7 +4,9 @@ import { DRILL_DIAMETER_TOLERANCE, roundness } from "../geometry/circle";
 import { nest, type Polygon, signedArea, simplify, union } from "../geometry/clipper";
 import { cleanPath, polygonPath } from "../geometry/path";
 import { roundCoordinate } from "../geometry/round";
+import { mapPath } from "../geometry/translate";
 import { modelTransform, placedModelBox } from "./model";
+import { bottomModelTransform, type Flip, flipPoint2 } from "./sides";
 import type { Vec3 } from "./stock";
 
 /**
@@ -13,13 +15,16 @@ import type { Vec3 } from "./stock";
  * passes.
  */
 
-/** A flat, upward-facing level of a placed model: its outlines at height `z` (0 is the stock top). */
+/**
+ * A flat level of a placed model facing the side in view: its outlines at height `z`, 0 being
+ * that side's stock face (the top's, or with a flip the bottom's, ADR-0103).
+ */
 export type FlatLevel = { z: number; paths: Path[] };
 
 export type ModelFlatFaces = {
   /** From the highest level down. */
   levels: FlatLevel[];
-  /** The model's outline seen from above, without its holes. */
+  /** The model's outline seen from the side in view, without its holes. */
   outline: Path[];
 };
 
@@ -48,12 +53,18 @@ type Placed = { corners: Polygon; area: number; low: number; high: number };
  * flat when all of it is; without, each triangle is taken on its own. A
  * level's outlines merge every flat face at its height; a round one becomes a
  * full-circle arc, so it is drilled and cut as a circle.
+ *
+ * With `flip`, a two-sided project's bottom side (ADR-0103): the faces
+ * looking down, their heights measured from the bottom face, as the bottom
+ * side sees them. Their outlines are still in the top side's coordinates,
+ * where a drawing lies and the bottom side's operations turn it over.
  */
 export function modelFlatFaces(
   positions: Float32Array,
   model: Pick<Model, "bounds" | "placement" | "faces">,
+  flip: Flip | null = null,
 ): ModelFlatFaces {
-  const transform = modelTransform(model);
+  const transform = flip ? bottomModelTransform(model, flip, flip.axis) : modelTransform(model);
   const count = positions.length / 9;
   const vertex = (t: number, v: number): Vec3 => {
     const i = t * 9 + v * 3;
@@ -67,7 +78,9 @@ export function modelFlatFaces(
   // Six times the volume the mesh encloses, negative when its triangles face inwards, as STL
   // files often wind every one (mixed winding isn't mended). Heights are taken from the model's
   // bottom, so an open surface facing up counts as positive too.
-  const bottom = placedModelBox(model).min[2];
+  // Turned over, the model's top is its bottom.
+  const box = placedModelBox(model);
+  const bottom = flip ? -flip.thickness - box.max[2] : box.min[2];
   let volume = 0;
   for (let t = 0; t < count; t++) {
     const [a, b, c] = [vertex(t, 0), vertex(t, 1), vertex(t, 2)];
@@ -131,12 +144,16 @@ export function modelFlatFaces(
   }
   close();
 
+  const outer = nest(simplify(outline.result(), SIMPLIFY))
+    .map(({ outer }) => outer)
+    .filter((ring) => Math.abs(signedArea(ring)) >= MIN_RING_AREA)
+    .flatMap(ringPath);
+  if (!flip) return { levels, outline: outer };
+  // Half a turn is its own inverse: the same flip takes the outlines back to the top side's.
+  const back = (path: Path) => mapPath(path, (point) => flipPoint2(flip, point), true);
   return {
-    levels,
-    outline: nest(simplify(outline.result(), SIMPLIFY))
-      .map(({ outer }) => outer)
-      .filter((ring) => Math.abs(signedArea(ring)) >= MIN_RING_AREA)
-      .flatMap(ringPath),
+    levels: levels.map(({ z, paths }) => ({ z, paths: paths.map(back) })),
+    outline: outer.map(back),
   };
 }
 
