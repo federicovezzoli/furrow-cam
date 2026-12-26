@@ -71,6 +71,7 @@ export function ModelProperties({ modelId }: { modelId: string }) {
   // One at a time, so a second click doesn't add the drawing twice.
   const [drawing, startDrawing] = useTransition();
   if (!model) return null;
+  const { fileName } = model;
 
   function makeDrawings() {
     startDrawing(async () => {
@@ -79,7 +80,7 @@ export function ModelProperties({ modelId }: { modelId: string }) {
         meshes,
         document: store,
         side,
-        name: t("bottomDrawingName", { fileName: model.fileName }),
+        name: side === "bottom" ? t("bottomDrawingName", { fileName }) : undefined,
       });
       if (!result.ok) {
         void alert(formatMessage(translate, result.error));

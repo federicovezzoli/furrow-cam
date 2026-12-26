@@ -223,7 +223,9 @@ describe("importFile", () => {
 });
 
 /** An ASCII STL of the boxes `[[x0, y0, z0], [x1, y1, z1]]`, each wound outwards. */
-function boxes(...corners: [number[], number[]][]) {
+type Corner = [number, number, number];
+
+function boxes(...corners: [Corner, Corner][]) {
   const facets = corners.flatMap(([[x0, y0, z0], [x1, y1, z1]]) => {
     const v = (x: number, y: number, z: number) => `${x} ${y} ${z}`;
     const quads = [
