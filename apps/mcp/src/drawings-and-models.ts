@@ -5,6 +5,7 @@ import {
   DEFAULT_STL_LIMITS,
   DEFAULT_SVG_DPI,
   drawingFit,
+  type Flip,
   modelFlatFaces,
   parseStl,
   rotatedSize,
@@ -12,7 +13,7 @@ import {
   type StlMesh,
   stlSizeWarning,
 } from "@furrow/cam-core";
-import { MessageError, type Model, sha256Hex, type Units } from "@furrow/document";
+import { MessageError, type Model, type StockSide, sha256Hex, type Units } from "@furrow/document";
 import { formatMessage, type Translatable } from "@furrow/ui/lib/i18n";
 import {
   DRAWING_FILE_TOO_LARGE,
@@ -284,22 +285,39 @@ function refuseUnlessDrawing(project: Project, id: string, what: string, hint = 
 
 /**
  * Adds a drawing of model `id`'s flat levels and outline where the model
- * lies, as the app's *Drawings from model* does (ADR-0094). Returns the
- * drawing's id and its levels' heights below the stock top, from the top down.
+ * lies, as the app's *Drawings from model* does (ADR-0094); on a two-sided
+ * project's bottom `side`, the faces looking down, measured from the bottom
+ * face (ADR-0103). Returns the drawing's id and its levels' heights below
+ * that side's face, from the face down.
  */
-export function drawingsFromModel(project: Project, id: string): { id: string; levels: number[] } {
+export function drawingsFromModel(
+  project: Project,
+  id: string,
+  side: StockSide = "top",
+): { id: string; levels: number[] } {
   const { model } = find(project, id);
   if (!model) throw new ToolError("Only a model has faces to draw: this is a drawing.");
+  const { width, height, thickness, twoSided } = project.store.getState().document.stock;
+  let flip: Flip | null = null;
+  if (side === "bottom") {
+    if (!twoSided) throw new ToolError("The project isn't two-sided: it has only a top side.");
+    flip = { width, height, thickness, axis: twoSided.flipAxis };
+  }
   const bytes = project.meshes.get(model.sha256);
   if (!bytes) throw new ToolError(text({ code: "workspace.modelDrawingsFailed" }));
   // The archive checked the mesh when the project was opened.
   // shortcut: runs on the server's one thread, about 3 s for a 2-million-triangle mesh; move it to a worker thread if that bites.
-  const found = modelFlatFaces(parseStl(bytes, DEFAULT_STL_LIMITS).positions, model);
+  const found = modelFlatFaces(parseStl(bytes, DEFAULT_STL_LIMITS).positions, model, flip);
+  const name = flip ? t("Model.bottomDrawingName", { fileName: model.fileName }) : model.fileName;
   let drawingId: string | null = null;
   change(project, (store) => {
-    drawingId = addModelDrawing(store, model.fileName, found, t("Model.outlineLayer"));
+    drawingId = addModelDrawing(store, model.fileName, found, t("Model.outlineLayer"), name);
   });
-  if (!drawingId) throw new ToolError(text({ code: "workspace.noModelFaces" }));
+  if (!drawingId) {
+    throw new ToolError(
+      text({ code: flip ? "workspace.noModelFacesBottom" : "workspace.noModelFaces" }),
+    );
+  }
   return { id: drawingId, levels: found.levels.map(({ z }) => 0 - z) };
 }
 

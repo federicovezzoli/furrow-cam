@@ -850,6 +850,7 @@
       "patternNoClosedPath": "所选内容没有可填充的闭合路径。",
       "modelDrawingsFailed": "无法生成模型的图纸，请重试。",
       "noModelFaces": "此模型没有朝上的面，没有可绘制的内容。",
+      "noModelFacesBottom": "此模型没有朝下的面，因此底面没有可绘制的内容。",
       "modelChanged": "生成图纸时模型发生了变化，请重试。"
     },
     "terrain": {
@@ -1493,10 +1494,11 @@
     "removeTitle": "同时移除加工它的{count, plural, one {加工操作} other {#个加工操作}}",
     "remove": "移除模型",
     "drawings": "图纸",
-    "drawingsHint": "为模型的各个平面层级（每个深度一个图层）及其外形生成图纸，以便用挖槽、轮廓和钻孔加工。图纸停留在模型当前的位置，不会跟随模型移动。",
+    "drawingsHint": "为模型的各个平面层级（每个深度一个图层）及其外形生成图纸，以便用挖槽、轮廓和钻孔加工。图纸停留在模型当前的位置，不会跟随模型移动。在双面项目的底面上，它绘制朝下的面，从底面开始测量。",
     "makeDrawings": "从模型生成图纸",
     "outlineLayer": "外形",
-    "outlineOnly": "模型没有平面，因此图纸只包含其外形。"
+    "outlineOnly": "模型没有平面，因此图纸只包含其外形。",
+    "bottomDrawingName": "{fileName}，底面"
   },
   "Drawing": {
     "closeLabel": "关闭图纸属性",

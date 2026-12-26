@@ -1,5 +1,6 @@
 import type {
   Box3,
+  Flip,
   Heightmap,
   ImageRelief,
   ImageReliefSettings,
@@ -63,6 +64,8 @@ export type MeshRequest =
       id: number;
       bytes: ArrayBuffer;
       model: Pick<Model, "bounds" | "placement" | "faces">;
+      /** A two-sided project's bottom side, to draw the faces looking down (ADR-0103). */
+      flip?: Flip;
     };
 
 /** What the document records of a mesh (ADR-0029), and of a STEP file's faces (ADR-0094). */

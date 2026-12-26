@@ -850,6 +850,7 @@
       "patternNoClosedPath": "Seçimde doldurulacak kapalı yol yok.",
       "modelDrawingsFailed": "Modelin çizimleri oluşturulamadı. Tekrar deneyin.",
       "noModelFaces": "Bu modelin yukarı bakan bir yüzü yok, bu yüzden çizilecek bir şey yok.",
+      "noModelFacesBottom": "Bu modelin aşağı bakan bir yüzü yok, bu yüzden alt yüzde çizilecek bir şey yok.",
       "modelChanged": "Model, çizimleri oluşturulurken değişti. Tekrar deneyin."
     },
     "terrain": {
@@ -1493,10 +1494,11 @@
     "removeTitle": "Onu işleyen {count, plural, one {işlemi} other {# işlemi}} de kaldırır",
     "remove": "Modeli kaldır",
     "drawings": "Çizimler",
-    "drawingsHint": "Modelin düz seviyelerinin, her derinlik için bir katman olarak, ve dış hattının çizimini oluşturur; böylece cep, kontur ve delme işlemleriyle işlenebilir. Çizim, modelin şu an bulunduğu yerde kalır: onu takip etmez.",
+    "drawingsHint": "Modelin düz seviyelerinin, her derinlik için bir katman olarak, ve dış hattının çizimini oluşturur; böylece cep, kontur ve delme işlemleriyle işlenebilir. Çizim, modelin şu an bulunduğu yerde kalır: onu takip etmez. İki yüzlü bir projenin alt yüzünde, aşağı bakan yüzleri alt yüzeyden ölçerek çizer.",
     "makeDrawings": "Modelden çizimler",
     "outlineLayer": "Dış hat",
-    "outlineOnly": "Modelin düz yüzü yok, bu yüzden çizim yalnızca dış hattını içeriyor."
+    "outlineOnly": "Modelin düz yüzü yok, bu yüzden çizim yalnızca dış hattını içeriyor.",
+    "bottomDrawingName": "{fileName}, alt yüz"
   },
   "Drawing": {
     "closeLabel": "Çizim özelliklerini kapat",

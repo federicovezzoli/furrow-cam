@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { binaryStlSize } from "@furrow/cam-core";
+import { binaryStlSize, shapesBounds } from "@furrow/cam-core";
 import { DRAWING_ID, endMill, fullDocument, model, OPERATION_ID } from "@furrow/document/fixtures";
 import { formatMessage } from "@furrow/ui/lib/i18n";
 import { readProjectFile } from "@furrow/workspace/lib/project-file";
@@ -19,9 +19,11 @@ import {
   setTop,
   turn,
 } from "./drawings-and-models";
+import { computeToolpaths } from "./gcode";
 import { addOperation } from "./operations";
 import { addPattern } from "./patterns";
 import { createProjects, KEPT_VERSION_LABEL, type Project, t } from "./projects";
+import { setTwoSidedSetup } from "./setup";
 import { projectSummary } from "./summary";
 
 let dir: string;
@@ -217,6 +219,104 @@ describe("importFile", () => {
     await mkdir(join(dir, "folder.svg"));
     await expect(importFile(project, join(dir, "folder.svg"), {})).rejects.toThrow("Can't read");
     await expect(importFile(project, await file("empty.svg", "<svg"), {})).rejects.toThrow();
+  });
+});
+
+/** An ASCII STL of the boxes `[[x0, y0, z0], [x1, y1, z1]]`, each wound outwards. */
+function boxes(...corners: [number[], number[]][]) {
+  const facets = corners.flatMap(([[x0, y0, z0], [x1, y1, z1]]) => {
+    const v = (x: number, y: number, z: number) => `${x} ${y} ${z}`;
+    const quads = [
+      [v(x0, y0, z0), v(x0, y1, z0), v(x1, y1, z0), v(x1, y0, z0)],
+      [v(x0, y0, z1), v(x1, y0, z1), v(x1, y1, z1), v(x0, y1, z1)],
+      [v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1)],
+      [v(x0, y1, z0), v(x0, y1, z1), v(x1, y1, z1), v(x1, y1, z0)],
+      [v(x0, y0, z0), v(x0, y0, z1), v(x0, y1, z1), v(x0, y1, z0)],
+      [v(x1, y0, z0), v(x1, y1, z0), v(x1, y1, z1), v(x1, y0, z1)],
+    ];
+    return quads.flatMap(([a, b, c, d]) => [
+      [a, b, c],
+      [a, c, d],
+    ]);
+  });
+  const body = facets
+    .map(
+      (vertices) =>
+        `facet normal 0 0 0\nouter loop\n${vertices.map((x) => `vertex ${x}`).join("\n")}\nendloop\nendfacet`,
+    )
+    .join("\n");
+  return `solid b\n${body}\nendsolid b\n`;
+}
+
+describe("drawingsFromModel on the bottom side (ADR-0103)", () => {
+  // Flat on top; seen from below, a floor 0 to 20 mm along X and one 4 mm higher past it.
+  const STEPPED = boxes(
+    [
+      [0, 0, 0],
+      [20, 30, 10],
+    ],
+    [
+      [20, 0, 4],
+      [40, 30, 10],
+    ],
+  );
+
+  it("draws the faces looking down, measured from the bottom face, as one change", async () => {
+    const { id } = await importFile(project, await file("stepped.stl", STEPPED), {});
+    expect(drawingsFromModel(project, id).levels).toEqual([0]);
+
+    setTwoSidedSetup(project, { twoSided: true });
+    const steps = project.store.getState().past.length;
+    const drawing = drawingsFromModel(project, id, "bottom");
+    const [floor, step] = drawing.levels;
+    expect(drawing.levels).toHaveLength(2);
+    expect((step ?? 0) - (floor ?? 0)).toBeCloseTo(4, 6);
+    expect(project.store.getState().past).toHaveLength(steps + 1);
+
+    const { drawings, geometry } = project.store.getState().document;
+    expect(drawings.find((d) => d.id === drawing.id)?.name).toBe("stepped.stl, bottom");
+    const shapes = geometry.filter((s) => s.drawingId === drawing.id);
+    expect(shapes.map(({ layer }) => layer)).toEqual([
+      expect.stringMatching(/^Z /),
+      expect.stringMatching(/^Z -/),
+      "Outline",
+    ]);
+    // In stock coordinates, as the top side's: the higher floor is the model's far half along X.
+    const outline = shapesBounds(shapes.filter(({ layer }) => layer === "Outline"));
+    const higher = shapesBounds([shapes[1] as (typeof shapes)[number]]);
+    expect(higher?.min[0]).toBeCloseTo((outline?.min[0] ?? 0) + 20, 6);
+    expect(higher?.max[0]).toBeCloseTo(outline?.max[0] ?? 0, 6);
+    expect(higher?.min[1]).toBeCloseTo(outline?.min[1] ?? 0, 6);
+    expect(higher?.max[1]).toBeCloseTo(outline?.max[1] ?? 0, 6);
+
+    // A bottom-side pocket on the higher floor cuts down to it, inside it.
+    const library = {
+      tools: [{ id: "mill", isDefault: true, tool: endMill }],
+      machines: [],
+      problems: [],
+    };
+    const pocket = addOperation(project, library, "pocket", {
+      targets: [{ shapeId: shapes[1]?.id ?? "" }],
+      tool: { toolId: "mill" },
+      stockSide: "bottom",
+      settings: { depth: step },
+    });
+    const document = project.store.getState().document;
+    const computed = await computeToolpaths(project, document);
+    const moves = computed.find(({ input }) => input.operation.id === pocket)?.toolpath.moves ?? [];
+    const lowest = Math.min(...moves.map(({ to }) => to[2]));
+    expect(lowest).toBeCloseTo(-(step ?? 0), 6);
+    for (const { to } of moves.filter(({ to }) => to[2] === lowest)) {
+      expect(to[0]).toBeGreaterThan(higher?.min[0] ?? 0);
+      expect(to[0]).toBeLessThan(higher?.max[0] ?? 0);
+    }
+  });
+
+  it("refuses the bottom side of a one-sided project", async () => {
+    const { id } = await importFile(project, await file("stepped.stl", STEPPED), {});
+    const drawings = summary().drawings.length;
+    expect(() => drawingsFromModel(project, id, "bottom")).toThrow("isn't two-sided");
+    expect(summary().drawings).toHaveLength(drawings);
   });
 });
 

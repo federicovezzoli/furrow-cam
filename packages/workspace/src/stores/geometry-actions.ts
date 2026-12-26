@@ -144,15 +144,16 @@ export function addDrawing(store: DocumentStore, name: string, drawing: Drawing,
  * Adds the drawing made from a model's flat faces (ADR-0094) as one undo
  * step, where the model lies on the stock: a shape per level, from the top
  * down, on a layer named after its height in the project's units (`Z -6 mm`),
- * then the outline on `outlineLayer`. It takes its name from the model's
- * file and is not tied to the model. Returns its id, or `null`, adding
- * nothing, if there are no outlines.
+ * then the outline on `outlineLayer`. It is named `name`, the model's file
+ * name unless given, and is not tied to the model. Returns its id, or
+ * `null`, adding nothing, if there are no outlines.
  */
 export function addModelDrawing(
   store: DocumentStore,
   fileName: string,
   { levels, outline }: ModelFlatFaces,
   outlineLayer: string,
+  name = fileName,
 ): string | null {
   const { units } = store.getState().document;
   const drawingId = crypto.randomUUID();
@@ -169,7 +170,7 @@ export function addModelDrawing(
   const shapes = levels.map(({ z, paths }) => shape(height(z), paths));
   if (outline.length > 0) shapes.push(shape(outlineLayer, outline));
   if (shapes.length === 0) return null;
-  const drawing = { id: drawingId, name: fileName, border: DRAWING_BORDER, rotation: 0 };
+  const drawing = { id: drawingId, name, border: DRAWING_BORDER, rotation: 0 };
   addDrawing(store, "drawingsFromModel", drawing, shapes);
   return drawingId;
 }

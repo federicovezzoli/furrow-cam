@@ -108,7 +108,7 @@ Statuses: `Proposed` · `Accepted` · `Rejected` · `Deprecated` · `Superseded 
 | [0091](0091-g-code-dialects-share-one-program.md) | G-code dialects share one program; Marlin is the second | Accepted; superseded in part by ADR-0092 |
 | [0092](0092-post-layer-folders.md) | Layer folders in post | Accepted |
 | [0093](0093-consent-based-usage-tracking.md) | Detailed usage tracking with consent, the cookieless baseline without | Accepted |
-| [0094](0094-drawings-from-a-models-flat-faces.md) | Drawings from a model's flat faces; STEP models keep their faces | Accepted |
+| [0094](0094-drawings-from-a-models-flat-faces.md) | Drawings from a model's flat faces; STEP models keep their faces | Accepted; superseded in part by ADR-0103 |
 | [0095](0095-models-import-at-their-size.md) | Models import at their size, even past the stock | Accepted |
 | [0096](0096-simulating-the-posted-program.md) | The simulator reads the posted program back, in `@furrow/post` | Accepted |
 | [0097](0097-simulator-plays-the-posted-program.md) | The simulator plays the program posted from the toolpaths ready | Accepted; superseded in part by ADR-0100 |
@@ -117,3 +117,4 @@ Statuses: `Proposed` · `Accepted` · `Rejected` · `Deprecated` · `Superseded 
 | [0100](0100-program-messages-in-one-place.md) | The program's messages show in the panel, or under the timeline without it | Accepted |
 | [0101](0101-waterline-fills-shallow-areas.md) | Waterline finishing can fill the shallow areas between its contours | Accepted; superseded in part by ADR-0102 |
 | [0102](0102-waterline-laps-the-model-outline.md) | Waterline filling shallow areas laps the model's outline | Accepted |
+| [0103](0103-drawings-from-model-on-the-bottom-side.md) | Drawings from model on the bottom side | Accepted |

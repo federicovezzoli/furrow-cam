@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { circleCenter } from "../geometry/circle";
 import { signedArea } from "../geometry/clipper";
 import { flattenPath } from "../geometry/flatten";
+import { mapPath } from "../geometry/translate";
 import { triangulate } from "../geometry/triangulate";
 import { modelFlatFaces } from "./flat-faces";
+import { flipPoint2 } from "./sides";
 
 type Vec3 = [number, number, number];
 type Triangle = [Vec3, Vec3, Vec3];
@@ -216,5 +218,72 @@ describe("modelFlatFaces", () => {
   it("finds nothing on a model with no upward face", () => {
     const down = flatFace(0, rect(0, 0, 10, 10)).map((t) => [t[0], t[2], t[1]] as Triangle);
     expect(modelFlatFaces(mesh([down]), PLACED)).toEqual({ levels: [], outline: [] });
+  });
+});
+
+/** Triangles covering `outer` less `holes` at height `z`, facing down. */
+function downFace(z: number, outer: Point[], holes: Point[][] = []): Triangle[] {
+  return flatFace(z, outer, holes).map((t) => [t[0], t[2], t[1]] as Triangle);
+}
+
+const UNDER = rect(60, 5, 90, 40);
+
+/**
+ * A two-sided part (#741): a 100 × 60 × 12 mm plate with a pocket 6 mm deep
+ * from the top, one 4 mm deep from the bottom elsewhere, and four Ø6 through
+ * holes.
+ */
+const TWO_FACED: Triangle[][] = [
+  flatFace(12, rect(0, 0, 100, 60), [POCKET, ...HOLES.map((c) => circle(c, 3))]),
+  flatFace(6, POCKET),
+  downFace(4, UNDER),
+  downFace(0, rect(0, 0, 100, 60), [UNDER, ...HOLES.map((c) => circle(c, 3))]),
+];
+
+describe("modelFlatFaces on the bottom side", () => {
+  const flip = { width: 100, height: 60, thickness: 12, axis: "x" as const };
+
+  it("leaves the top side's levels as they were", () => {
+    const { levels } = modelFlatFaces(mesh(TWO_FACED), PLACED);
+    expect(levels.map(({ z }) => z)).toEqual([0, -6]);
+    expect(bounds(levels[1]?.paths ?? [])).toEqual([10, 10, 40, 50]);
+  });
+
+  it("finds the faces looking down, measured from the bottom face, in top coordinates", () => {
+    const { levels, outline } = modelFlatFaces(mesh(TWO_FACED), PLACED, flip);
+    expect(levels.map(({ z }) => z)).toEqual([0, -4]);
+    const [face, under] = levels;
+    // The plate's outline, the bottom pocket's opening and the four holes.
+    expect(face?.paths).toHaveLength(6);
+    expect(under?.paths).toHaveLength(1);
+    expect(bounds(under?.paths ?? [])).toEqual([60, 5, 90, 40]);
+    expect(bounds(outline)).toEqual([0, 0, 100, 60]);
+
+    // Turned over as the bottom side's operations turn their drawing, it lies where the bottom side sees it.
+    const seen = (under?.paths ?? []).map((path) =>
+      mapPath(path, (point) => flipPoint2(flip, point), true),
+    );
+    expect(bounds(seen)).toEqual([60, 20, 90, 55]);
+  });
+
+  it("turns the through holes into circles on the bottom side too", () => {
+    const [face] = modelFlatFaces(mesh(TWO_FACED), PLACED, flip).levels;
+    const circles = (face?.paths ?? []).filter(({ segments }) => segments[0]?.kind === "arc");
+    expect(circles.map((path) => circleCenter(path))).toEqual(expect.arrayContaining(HOLES));
+    expect(circles).toHaveLength(HOLES.length);
+  });
+
+  it("flips about Y and measures from the stock's bottom face, not the model's", () => {
+    const thick = { ...flip, thickness: 15, axis: "y" as const };
+    const { levels } = modelFlatFaces(mesh(TWO_FACED), PLACED, thick);
+    expect(levels.map(({ z }) => z)).toEqual([-3, -7]);
+    expect(bounds(levels[1]?.paths ?? [])).toEqual([60, 5, 90, 40]);
+  });
+
+  it("reads an inward-facing mesh the same from below", () => {
+    const inward = TWO_FACED.map((face) => face.map((t) => [t[0], t[2], t[1]] as Triangle));
+    const { levels } = modelFlatFaces(mesh(inward), PLACED, flip);
+    expect(levels.map(({ z }) => z)).toEqual([0, -4]);
+    expect(bounds(levels[1]?.paths ?? [])).toEqual([60, 5, 90, 40]);
   });
 });

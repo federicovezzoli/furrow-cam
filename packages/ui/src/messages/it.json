@@ -850,6 +850,7 @@
       "patternNoClosedPath": "La selezione non ha percorsi chiusi da riempire.",
       "modelDrawingsFailed": "Non è stato possibile creare i disegni del modello. Riprova.",
       "noModelFaces": "Questo modello non ha facce rivolte verso l'alto: non c'è niente da disegnare.",
+      "noModelFacesBottom": "Questo modello non ha nessuna faccia rivolta verso il basso, quindi non c'è niente da disegnare sul lato inferiore.",
       "modelChanged": "Il modello è cambiato mentre se ne creavano i disegni. Riprova."
     },
     "terrain": {
@@ -1493,10 +1494,11 @@
     "removeTitle": "Rimuove anche {count, plural, one {l’operazione che lo lavora} other {le # operazioni che lo lavorano}}",
     "remove": "Rimuovi il modello",
     "drawings": "Disegni",
-    "drawingsHint": "Crea un disegno dei livelli piani del modello, un layer per ogni profondità, e della sua sagoma, per lavorarlo con tasche, contorni e forature. Il disegno resta dove si trova ora il modello: non lo segue.",
+    "drawingsHint": "Crea un disegno dei livelli piani del modello, un layer per ogni profondità, e della sua sagoma, per lavorarlo con tasche, contorni e forature. Il disegno resta dove si trova ora il modello: non lo segue. Sul lato inferiore di un progetto a due lati, disegna le facce rivolte verso il basso, misurate dalla faccia inferiore.",
     "makeDrawings": "Disegni dal modello",
     "outlineLayer": "Sagoma",
-    "outlineOnly": "Il modello non ha facce piane: il disegno contiene solo la sua sagoma."
+    "outlineOnly": "Il modello non ha facce piane: il disegno contiene solo la sua sagoma.",
+    "bottomDrawingName": "{fileName}, lato inferiore"
   },
   "Drawing": {
     "closeLabel": "Chiudi le proprietà del disegno",
