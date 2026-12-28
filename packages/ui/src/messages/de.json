@@ -850,6 +850,7 @@
       "patternNoClosedPath": "Die Auswahl hat keinen geschlossenen Pfad zum Füllen.",
       "modelDrawingsFailed": "Die Zeichnungen des Modells konnten nicht erstellt werden. Versuche es erneut.",
       "noModelFaces": "Dieses Modell hat keine nach oben zeigende Fläche, es gibt also nichts zu zeichnen.",
+      "noModelFacesBottom": "Dieses Modell hat keine nach unten zeigende Fläche, es gibt also auf der Unterseite nichts zu zeichnen.",
       "modelChanged": "Das Modell hat sich geändert, während seine Zeichnungen erstellt wurden. Versuche es erneut."
     },
     "terrain": {
@@ -1493,10 +1494,11 @@
     "removeTitle": "Entfernt auch {count, plural, one {die Operation, die es bearbeitet} other {die # Operationen, die es bearbeiten}}",
     "remove": "Modell entfernen",
     "drawings": "Zeichnungen",
-    "drawingsHint": "Erstellt eine Zeichnung der ebenen Stufen des Modells, eine Ebene je Tiefe, und seines Umrisses, um es mit Taschen, Konturen und Bohrungen zu fräsen. Die Zeichnung bleibt, wo das Modell jetzt liegt: Sie folgt ihm nicht.",
+    "drawingsHint": "Erstellt eine Zeichnung der ebenen Stufen des Modells, eine Ebene je Tiefe, und seines Umrisses, um es mit Taschen, Konturen und Bohrungen zu fräsen. Die Zeichnung bleibt, wo das Modell jetzt liegt: Sie folgt ihm nicht. Auf der Unterseite eines zweiseitigen Projekts zeichnet es die nach unten zeigenden Flächen, gemessen von der Unterseite aus.",
     "makeDrawings": "Zeichnungen aus Modell",
     "outlineLayer": "Umriss",
-    "outlineOnly": "Das Modell hat keine ebenen Flächen, die Zeichnung enthält nur seinen Umriss."
+    "outlineOnly": "Das Modell hat keine ebenen Flächen, die Zeichnung enthält nur seinen Umriss.",
+    "bottomDrawingName": "{fileName}, Unterseite"
   },
   "Drawing": {
     "closeLabel": "Zeichnungseigenschaften schließen",

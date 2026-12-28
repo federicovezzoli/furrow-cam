@@ -850,6 +850,7 @@
       "patternNoClosedPath": "A seleção não tem caminhos fechados para preencher.",
       "modelDrawingsFailed": "Não foi possível criar os desenhos do modelo. Tente novamente.",
       "noModelFaces": "Este modelo não tem nenhuma face voltada para cima: não há nada para desenhar.",
+      "noModelFacesBottom": "Este modelo não tem nenhuma face voltada para baixo, por isso não há nada para desenhar no lado de baixo.",
       "modelChanged": "O modelo mudou enquanto os seus desenhos eram criados. Tente novamente."
     },
     "terrain": {
@@ -1493,10 +1494,11 @@
     "removeTitle": "Remove também {count, plural, one {a operação que o usina} other {as # operações que o usinam}}",
     "remove": "Remover modelo",
     "drawings": "Desenhos",
-    "drawingsHint": "Cria um desenho dos níveis planos do modelo, uma camada por profundidade, e da sua silhueta, para maquiná-lo com rebaixos, contornos e furações. O desenho fica onde o modelo está agora: não o acompanha.",
+    "drawingsHint": "Cria um desenho dos níveis planos do modelo, uma camada por profundidade, e da sua silhueta, para maquiná-lo com rebaixos, contornos e furações. O desenho fica onde o modelo está agora: não o acompanha. No lado de baixo de um projeto de dupla face, desenha as faces voltadas para baixo, medidas a partir da face de baixo.",
     "makeDrawings": "Desenhos do modelo",
     "outlineLayer": "Silhueta",
-    "outlineOnly": "O modelo não tem faces planas: o desenho contém apenas a sua silhueta."
+    "outlineOnly": "O modelo não tem faces planas: o desenho contém apenas a sua silhueta.",
+    "bottomDrawingName": "{fileName}, lado de baixo"
   },
   "Drawing": {
     "closeLabel": "Fechar as propriedades do desenho",

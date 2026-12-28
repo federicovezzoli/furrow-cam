@@ -850,6 +850,7 @@
       "patternNoClosedPath": "De selectie heeft geen gesloten pad om te vullen.",
       "modelDrawingsFailed": "De tekeningen van het model konden niet worden gemaakt. Probeer het opnieuw.",
       "noModelFaces": "Dit model heeft geen vlak dat naar boven wijst, dus er valt niets te tekenen.",
+      "noModelFacesBottom": "Dit model heeft geen naar beneden gericht vlak, dus er is aan de onderkant niets te tekenen.",
       "modelChanged": "Het model is gewijzigd terwijl de tekeningen werden gemaakt. Probeer het opnieuw."
     },
     "terrain": {
@@ -1493,10 +1494,11 @@
     "removeTitle": "Verwijdert ook de {count, plural, one {bewerking} other {# bewerkingen}} die het bewerken",
     "remove": "Model verwijderen",
     "drawings": "Tekeningen",
-    "drawingsHint": "Maakt een tekening van de vlakke niveaus van het model, een laag per diepte, en van zijn omtrek, om het te frezen met uitsparingen, contouren en boringen. De tekening blijft waar het model nu ligt: ze volgt het niet.",
+    "drawingsHint": "Maakt een tekening van de vlakke niveaus van het model, een laag per diepte, en van zijn omtrek, om het te frezen met uitsparingen, contouren en boringen. De tekening blijft waar het model nu ligt: ze volgt het niet. Aan de onderkant van een tweezijdig project tekent het de naar beneden gerichte vlakken, gemeten vanaf het ondervlak.",
     "makeDrawings": "Tekeningen uit model",
     "outlineLayer": "Omtrek",
-    "outlineOnly": "Het model heeft geen vlakke vlakken, dus de tekening bevat alleen zijn omtrek."
+    "outlineOnly": "Het model heeft geen vlakke vlakken, dus de tekening bevat alleen zijn omtrek.",
+    "bottomDrawingName": "{fileName}, onderkant"
   },
   "Drawing": {
     "closeLabel": "Eigenschappen van tekening sluiten",

@@ -850,6 +850,7 @@
       "patternNoClosedPath": "The selection has no closed path to fill.",
       "modelDrawingsFailed": "The model's drawings couldn't be made. Try again.",
       "noModelFaces": "This model has no face looking up, so there is nothing to draw.",
+      "noModelFacesBottom": "This model has no face looking down, so there is nothing to draw on the bottom side.",
       "modelChanged": "The model changed while its drawings were being made. Try again."
     },
     "terrain": {
@@ -1493,10 +1494,11 @@
     "removeTitle": "Also removes the {count, plural, one {operation} other {# operations}} that machine it",
     "remove": "Remove model",
     "drawings": "Drawings",
-    "drawingsHint": "Make a drawing of the model's flat levels, a layer for each depth, and of its outline, to machine it with pockets, profiles and drills. The drawing stays where the model is now: it doesn't follow it.",
+    "drawingsHint": "Make a drawing of the model's flat levels, a layer for each depth, and of its outline, to machine it with pockets, profiles and drills. The drawing stays where the model is now: it doesn't follow it. On a two-sided project's bottom side, it draws the faces looking down, measured from the bottom face.",
     "makeDrawings": "Drawings from model",
     "outlineLayer": "Outline",
-    "outlineOnly": "The model has no flat faces, so the drawing holds only its outline."
+    "outlineOnly": "The model has no flat faces, so the drawing holds only its outline.",
+    "bottomDrawingName": "{fileName}, bottom"
   },
   "Drawing": {
     "closeLabel": "Close drawing properties",

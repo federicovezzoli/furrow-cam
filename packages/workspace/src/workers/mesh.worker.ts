@@ -108,7 +108,7 @@ async function handle(request: MeshRequest): Promise<MeshResponse> {
 
   if (request.kind === "faces") {
     const { positions } = parseStl(new Uint8Array(request.bytes), NO_LIMITS);
-    return { kind: "faces", id, ...modelFlatFaces(positions, request.model) };
+    return { kind: "faces", id, ...modelFlatFaces(positions, request.model, request.flip) };
   }
 
   let mesh = meshes.get(request.sha256);

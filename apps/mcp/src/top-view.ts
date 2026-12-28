@@ -1,5 +1,5 @@
 import { crc32, deflateSync } from "node:zlib";
-import { flattenPath, flipShapes, type ToolpathMove } from "@furrow/cam-core";
+import { flattenPath, flipShapes, stockFlip, type ToolpathMove } from "@furrow/cam-core";
 import { clearingTool, type Point, type ProjectDocument, type StockSide } from "@furrow/document";
 import type { ComputedToolpath } from "@furrow/post";
 
@@ -159,8 +159,7 @@ export function topView(
   side: StockSide,
 ): { png: Uint8Array; legend: TopViewLegend } {
   const { stock } = document;
-  const flip =
-    side === "bottom" && stock.twoSided ? { ...stock, axis: stock.twoSided.flipAxis } : null;
+  const flip = side === "bottom" ? stockFlip(stock) : null;
   const shapes = flip ? flipShapes(document.geometry, flip) : document.geometry;
   const lines = shapes.flatMap((shape) =>
     shape.paths.map((path) => {
