@@ -5,13 +5,13 @@ import {
   DEFAULT_STL_LIMITS,
   DEFAULT_SVG_DPI,
   drawingFit,
-  type Flip,
   modelFlatFaces,
   parseStl,
   rotatedSize,
   StlImportError,
   type StlMesh,
   stlSizeWarning,
+  stockFlip,
 } from "@furrow/cam-core";
 import { MessageError, type Model, type StockSide, sha256Hex, type Units } from "@furrow/document";
 import { formatMessage, type Translatable } from "@furrow/ui/lib/i18n";
@@ -297,12 +297,11 @@ export function drawingsFromModel(
 ): { id: string; levels: number[] } {
   const { model } = find(project, id);
   if (!model) throw new ToolError("Only a model has faces to draw: this is a drawing.");
-  const { width, height, thickness, twoSided } = project.store.getState().document.stock;
-  let flip: Flip | null = null;
-  if (side === "bottom") {
-    if (!twoSided) throw new ToolError("The project isn't two-sided: it has only a top side.");
-    flip = { width, height, thickness, axis: twoSided.flipAxis };
+  const { stock } = project.store.getState().document;
+  if (side === "bottom" && !stock.twoSided) {
+    throw new ToolError("The project isn't two-sided: it has only a top side.");
   }
+  const flip = side === "bottom" ? stockFlip(stock) : null;
   const bytes = project.meshes.get(model.sha256);
   if (!bytes) throw new ToolError(text({ code: "workspace.modelDrawingsFailed" }));
   // The archive checked the mesh when the project was opened.

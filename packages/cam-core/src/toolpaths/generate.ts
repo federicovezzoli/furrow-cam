@@ -28,6 +28,7 @@ import {
   modelView,
   pinCenters,
   pinDepth,
+  stockFlip,
 } from "../scene/sides";
 import { activeTouchOff } from "../scene/touch-off";
 import { cutterProfile, type SimulationCut } from "../simulation/simulation";
@@ -184,7 +185,7 @@ export function toolpathInputs(
   /** The tabs a side's 3D operations leave, in its stock coordinates. */
   function sideTabs(bottom: boolean): HoldingTab[] {
     if (!holding) return [];
-    const flip: Flip | null = twoSided && bottom ? { ...size, axis: twoSided.flipAxis } : null;
+    const flip = bottom ? stockFlip(doc.stock) : null;
     const top = holdingTabTop(doc.stock, holding, bottom);
     return strips.map(({ modelId, at, to }) => ({
       modelId,
@@ -204,7 +205,7 @@ export function toolpathInputs(
     const modelId = operationModelId(operation);
     const sided = twoSided && modelId !== null ? twoSided : null;
     const bottom = operation.stockSide === "bottom";
-    const flip: Flip | null = twoSided && bottom ? { ...size, axis: twoSided.flipAxis } : null;
+    const flip = bottom ? stockFlip(doc.stock) : null;
     const targeted = targetedShapes(shapes, operation.targets);
     const near = modelsNear(doc, operation, flip, stock);
     const withinShapes = reliefBoundary(operation)?.type === "shapes";

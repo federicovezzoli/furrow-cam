@@ -89,7 +89,7 @@ describe("drawingsFromModel", () => {
 
   it("asks the worker for the top side, unflipped, by default", async () => {
     worker.run.mockResolvedValue({ kind: "faces", id: 0, ...FOUND });
-    await drawingsFromModel(model.id, "Outline", { meshes, document: store, name: "unused" });
+    await drawingsFromModel(model.id, "Outline", { meshes, document: store });
     expect(worker.run.mock.calls[0]?.[0]).not.toHaveProperty("flip");
     expect(store.getState().document.drawings.at(-1)?.name).toBe(model.fileName);
   });

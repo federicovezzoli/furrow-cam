@@ -1,16 +1,11 @@
-import type { Flip } from "@furrow/cam-core";
-import type { Message, Stock, StockSide } from "@furrow/document";
+import { stockFlip } from "@furrow/cam-core";
+import type { Message, StockSide } from "@furrow/document";
 import type { DocumentStore } from "../stores/document-store";
 import { addModelDrawing } from "../stores/geometry-actions";
 import { gestureDone, MeshImportError, runMeshWorker } from "./model-import";
 import type { WorkspaceHost } from "./workspace-host";
 
 const FAILED: Message = { code: "workspace.modelDrawingsFailed" };
-
-/** A two-sided stock's bottom side's flip, or `null` if it has only a top side. */
-function stockFlip({ width, height, thickness, twoSided }: Stock): Flip | null {
-  return twoSided ? { width, height, thickness, axis: twoSided.flipAxis } : null;
-}
 
 /**
  * Makes a drawing of model `modelId`'s flat levels and outline (ADR-0094),
@@ -66,13 +61,7 @@ export async function drawingsFromModel(
     const now = current.models.find(({ id }) => id === modelId);
     const turned = flip && JSON.stringify(stockFlip(current.stock)) !== JSON.stringify(flip);
     if (now !== model || turned) return { ok: false, error: { code: "workspace.modelChanged" } };
-    const id = addModelDrawing(
-      document,
-      model.fileName,
-      found,
-      outlineLayer,
-      flip ? name : undefined,
-    );
+    const id = addModelDrawing(document, model.fileName, found, outlineLayer, name);
     if (!id) {
       return {
         ok: false,

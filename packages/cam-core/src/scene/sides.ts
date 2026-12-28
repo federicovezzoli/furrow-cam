@@ -66,6 +66,11 @@ export function bottomModelTransform(
 /** The bottom side's flip: the stock's size and the axis it is turned over about. */
 export type Flip = Pick<Stock, "width" | "height" | "thickness"> & { axis: FlipAxis };
 
+/** A two-sided stock's bottom side's flip, or `null` if it has only a top side. */
+export function stockFlip({ width, height, thickness, twoSided }: Stock): Flip | null {
+  return twoSided ? { width, height, thickness, axis: twoSided.flipAxis } : null;
+}
+
 /**
  * A model as one side sees it (ADR-0060): its mesh, the box it fills, the
  * transform from the mesh's file coordinates to that side's stock
