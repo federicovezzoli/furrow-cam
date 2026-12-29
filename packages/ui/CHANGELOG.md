@@ -1,5 +1,13 @@
 # @furrow/ui
 
+## 0.14.2
+
+### Patch Changes
+
+- Drawings from model now draws the bottom side in two-sided projects: with the bottom side in view, the faces looking down become levels measured from the bottom face, ready for bottom-side pockets, profiles and drilling. The MCP tool `drawings_from_model` takes an optional `side`. ([#742](https://github.com/federicovezzoli/furrow-cam/pull/742))
+- Terrain from a map can now flatten everything below an altitude you choose, so lakes and coasts come out as a flat surface on the base instead of a carved floor. The MCP server's terrain import takes the same altitude. ([#739](https://github.com/federicovezzoli/furrow-cam/pull/739))
+- Updated dependencies: @furrow/cam-core@0.32.0
+
 ## 0.14.1
 
 ### Patch Changes

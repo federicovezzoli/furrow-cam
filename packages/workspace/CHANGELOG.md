@@ -1,5 +1,20 @@
 # @furrow/workspace
 
+## 0.39.0
+
+### Minor Changes
+
+- Drawings from model now draws the bottom side in two-sided projects: with the bottom side in view, the faces looking down become levels measured from the bottom face, ready for bottom-side pockets, profiles and drilling. The MCP tool `drawings_from_model` takes an optional `side`. ([#742](https://github.com/federicovezzoli/furrow-cam/pull/742))
+- Terrain from a map can now flatten everything below an altitude you choose, so lakes and coasts come out as a flat surface on the base instead of a carved floor. The MCP server's terrain import takes the same altitude. ([#739](https://github.com/federicovezzoli/furrow-cam/pull/739))
+
+### Patch Changes
+
+- Waterline finishing computes about four times faster, and its progress bar now moves steadily and can be cancelled at any time instead of seeming stuck. ([#745](https://github.com/federicovezzoli/furrow-cam/pull/745))
+- The simulator and the export check now read a homing command followed straight away by a comment, such as `$HZ(home)` or `$HZ;home`, as homing only the axes it names, instead of losing the tool's whole position. ([`0a2e2bf`](https://github.com/federicovezzoli/furrow-cam/commit/0a2e2bf5505e6fc60dd65c07ce685d0ba794e813))
+- The simulator now warns only about the probe, not also the `$HZ` before it, when a move after probing needs the Z the probe lost. ([`bcc19bc`](https://github.com/federicovezzoli/furrow-cam/commit/bcc19bcdcdd73b4f69c1af8c949ce26ff189bb52))
+- Waterline finishing with *Finish shallow areas* on and the model boundary now ends with a lap round the model's outline, as it already did round shapes. A steep face running down to the outline no longer keeps a ridge where the last contour stopped short of the edge: on a 45° ramp with a 3 mm ball and a 30% step-over, up to 0.57 mm is left at the low edge instead of 0.99 mm, less than parallel passes leave. Waterline with filling off, within shapes, a margin or the whole stock, and parallel and spiral finishing are unchanged (ADR-0102). ([`c5d3aea`](https://github.com/federicovezzoli/furrow-cam/commit/c5d3aeac292bfae41a6b325b13927c0c342faf18))
+- Updated dependencies: @furrow/cam-core@0.32.0, @furrow/ui@0.14.2, @furrow/post@0.17.6
+
 ## 0.38.1
 
 ### Patch Changes

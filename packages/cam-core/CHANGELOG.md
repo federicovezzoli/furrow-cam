@@ -1,5 +1,18 @@
 # @furrow/cam-core
 
+## 0.32.0
+
+### Minor Changes
+
+- Drawings from model now draws the bottom side in two-sided projects: with the bottom side in view, the faces looking down become levels measured from the bottom face, ready for bottom-side pockets, profiles and drilling. The MCP tool `drawings_from_model` takes an optional `side`. ([#742](https://github.com/federicovezzoli/furrow-cam/pull/742))
+- Terrain from a map can now flatten everything below an altitude you choose, so lakes and coasts come out as a flat surface on the base instead of a carved floor. The MCP server's terrain import takes the same altitude. ([#739](https://github.com/federicovezzoli/furrow-cam/pull/739))
+
+### Patch Changes
+
+- Move the geometry kernel to Clipper2 3.0.0 (`clipper2-ts`). Contours can start at a different point or run in a different order, and relief roughing rings follow the model's nearly flat concave corners more closely, so exported programs change slightly. Peel clearing still never cuts wider than the step-over, through a neck too. ([`2d51dd4`](https://github.com/federicovezzoli/furrow-cam/commit/2d51dd4079237651f7135d76489fa2fb2cfa4ba6))
+- Waterline finishing computes about four times faster, and its progress bar now moves steadily and can be cancelled at any time instead of seeming stuck. ([#745](https://github.com/federicovezzoli/furrow-cam/pull/745))
+- Waterline finishing with *Finish shallow areas* on and the model boundary now ends with a lap round the model's outline, as it already did round shapes. A steep face running down to the outline no longer keeps a ridge where the last contour stopped short of the edge: on a 45° ramp with a 3 mm ball and a 30% step-over, up to 0.57 mm is left at the low edge instead of 0.99 mm, less than parallel passes leave. Waterline with filling off, within shapes, a margin or the whole stock, and parallel and spiral finishing are unchanged (ADR-0102). ([`c5d3aea`](https://github.com/federicovezzoli/furrow-cam/commit/c5d3aeac292bfae41a6b325b13927c0c342faf18))
+
 ## 0.31.1
 
 ### Patch Changes
