@@ -295,6 +295,7 @@ export class ToolDropper {
   private readonly window: Float64Array;
   private readonly deque: Int32Array;
   private readonly penalty: Float64Array;
+  private highs: Float32Array | null = null;
 
   /**
    * `discs` are flat-topped raised discs the tool is dropped onto too,
@@ -460,7 +461,86 @@ export class ToolDropper {
     );
     return empty ? this.outside : best;
   }
+
+  /**
+   * Whether the tip at `[x, y]` (in grid coordinates), with the profile
+   * `widened` by `by`, is above `level`: `dropPoint(x, y, -Infinity, by) > level`,
+   * stopping at the first cell that lifts it there, the nearest rows first.
+   */
+  reaches(x: number, y: number, level: number, by = 0): boolean {
+    const { heights, profile } = this;
+    const { columns, rows, cellWidth, cellHeight } = this.grid;
+    const chunks = this.chunkHighs();
+    const across = Math.ceil(columns / CHUNK);
+    const radius = profile.radius + by;
+    const firstRow = Math.max(0, Math.ceil((y - radius) / cellHeight - 0.5));
+    const lastRow = Math.min(rows - 1, Math.floor((y + radius) / cellHeight - 0.5));
+    const firstColumn = Math.max(0, Math.ceil((x - radius) / cellWidth - 0.5));
+    const lastColumn = Math.min(columns - 1, Math.floor((x + radius) / cellWidth - 0.5));
+    const radius2 = radius * radius;
+    const middle = Math.min(lastRow, Math.max(firstRow, Math.floor(y / cellHeight)));
+    for (let k = 0; middle - k >= firstRow || middle + k + 1 <= lastRow; k++) {
+      for (let side = 0; side < 2; side++) {
+        const row = side === 0 ? middle - k : middle + k + 1;
+        if (row < firstRow || row > lastRow) continue;
+        const dy = (row + 0.5) * cellHeight - y;
+        const dy2 = dy * dy;
+        if (dy2 > radius2) continue;
+        const start = row * columns;
+        for (let chunk = Math.floor(firstColumn / CHUNK); chunk * CHUNK <= lastColumn; chunk++) {
+          const high = chunks[row * across + chunk] as number;
+          // The profile is never below the tip: a cell no higher can't lift it.
+          if (high <= level) continue;
+          // Nor can the chunk's highest cell where the chunk is nearest the axis.
+          const left = (chunk * CHUNK + 0.5) * cellWidth;
+          const right = (chunk * CHUNK + CHUNK - 0.5) * cellWidth;
+          const near = Math.max(0, left - x, x - right);
+          const nearest2 = near * near + dy2;
+          if (nearest2 > radius2) continue;
+          if (high - profile.height(Math.max(0, Math.sqrt(nearest2) - by)) <= level) continue;
+          const to = Math.min(lastColumn, chunk * CHUNK + CHUNK - 1);
+          for (let column = Math.max(firstColumn, chunk * CHUNK); column <= to; column++) {
+            const cell = heights[start + column] as number;
+            if (cell <= level) continue;
+            const dx = (column + 0.5) * cellWidth - x;
+            const d2 = dx * dx + dy2;
+            if (d2 > radius2) continue;
+            if (cell - profile.height(Math.max(0, Math.sqrt(d2) - by)) > level) return true;
+          }
+        }
+      }
+    }
+    for (const disc of this.discs) {
+      const distance = discDistance(disc, x, y);
+      if (distance > radius) continue;
+      if (disc.top - profile.height(Math.max(0, distance - by)) > level) return true;
+    }
+    // Nothing lifts the tip above the level, so it is at `outside` only off the model.
+    return (
+      this.outside > level && this.empty(Math.floor(x / cellWidth), Math.floor(y / cellHeight))
+    );
+  }
+
+  /** The highest of each row's `CHUNK` cells in turn, for `reaches`, found the first time. */
+  private chunkHighs(): Float32Array {
+    if (this.highs) return this.highs;
+    const { columns, rows } = this.grid;
+    const across = Math.ceil(columns / CHUNK);
+    const highs = new Float32Array(rows * across).fill(-Infinity);
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        const at = row * across + Math.floor(column / CHUNK);
+        const cell = this.heights[row * columns + column] as number;
+        if (cell > (highs[at] as number)) highs[at] = cell;
+      }
+    }
+    this.highs = highs;
+    return highs;
+  }
 }
+
+/** Cells along a row `ToolDropper.reaches` passes over at once where none could lift the tool. */
+const CHUNK = 8;
 
 /**
  * A flat-topped raised disc in a grid's coordinates, its top at `top`, or

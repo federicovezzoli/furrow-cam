@@ -35,7 +35,7 @@ export const AT_LEVEL = 1e-5;
 const ROWS_PER_STEP = 32;
 
 /** Of the progress after the setup, what the map of tip heights takes. */
-const TIPS_SHARE = 0.5;
+const TIPS_SHARE = 0.45;
 
 /** Of the progress after the setup, what finding and filling the shallow areas takes, for `fillShallow`. */
 const FILL_SHARE = 0.2;
@@ -53,8 +53,14 @@ const CLEARANCE = 0.001;
 /** How many times a move between contour points is halved, at most, to keep it clear of the model. */
 const SAFETY_SPLITS = 6;
 
-/** Halvings that bring a contour point that would cut into the model back towards safety. */
-const SAFETY_HALVINGS = 12;
+/**
+ * How near a contour point that would cut into the model is brought back to
+ * where it wouldn't, by halving: well within the relief's tolerance (#743).
+ */
+const SAFETY_PRECISION = RELIEF_TOLERANCE / 4;
+
+/** Safety checks between progress reports while tracing a level's contours, so cancelling stays prompt (#743). */
+const CHECKS_PER_STEP = 256;
 
 /**
  * The tool dropped onto the model at the centre of every cell of the setup's
@@ -142,14 +148,19 @@ export type IsoLine = { points: [number, number][]; closed: boolean };
  * above `level`, it moves back along its side towards the cell below the
  * level until it doesn't, so the tool at `level` never cuts into the model
  * at a point.
+ *
+ * Yields progress from `from` to `to` every `CHECKS_PER_STEP` checks, by
+ * the share of the contours' sides traced.
  */
-export function isoLines(
+export function* isoLinesSteps(
   values: ArrayLike<number>,
   grid: HeightmapGrid,
   level: number,
   tools: SafetyTools | null = null,
   blocks: SquareBlocks = squareBlocks(values, grid),
-): IsoLine[] {
+  from = 0,
+  to = 1,
+): Generator<number, IsoLine[]> {
   const { columns, rows, cellWidth, cellHeight } = grid;
   const step = Math.min(cellWidth, cellHeight);
   const above = (cell: number) => (values[cell] as number) > level + AT_LEVEL;
@@ -165,9 +176,12 @@ export function isoLines(
     return Math.abs((values[q] as number) - (values[p] as number)) >= step / 2;
   };
   /** Whether the tool at `[x, y]` stays at or below the level: widened by `CLEARANCE`, or exactly. */
-  const clear = (x: number, y: number, exactly = false) =>
-    !tools ||
-    (exactly ? tools.exact : tools.widened).dropPoint(x, y, -Infinity) <= level + AT_LEVEL;
+  let checks = 0;
+  const clear = (x: number, y: number, exactly = false) => {
+    if (!tools) return true;
+    checks++;
+    return !(exactly ? tools.exact : tools.widened).reaches(x, y, level + AT_LEVEL);
+  };
   /** Where the contour crosses the side `id` of a square. */
   const point = (id: number): [number, number] => {
     const [p, q] = ends(id);
@@ -181,11 +195,21 @@ export function isoLines(
     const at = (s: number): [number, number] => [px + (qx - px) * s, py + (qy - py) * s];
     if (!tools || !steep(id)) return at(t);
     const safe = (s: number) => clear(...at(s));
-    if (safe(t)) return at(t);
     // The cell below the level is safe: its tip is one of `values`.
     let low = vp <= level + AT_LEVEL ? 0 : 1;
     let high = t;
-    for (let i = 0; i < SAFETY_HALVINGS; i++) {
+    const length = id & 1 ? cellHeight : cellWidth;
+    if (Math.abs(high - low) * length > SAFETY_PRECISION) {
+      // Where the tool's height is smooth, the point is safe just short of
+      // `t` if not at it: most often not, as the tool's height bulges up
+      // between cells over a convex surface.
+      const near = high + Math.sign(low - high) * (SAFETY_PRECISION / length);
+      if (safe(near)) return at(near);
+      high = near;
+    } else if (safe(t)) {
+      return at(t);
+    }
+    while (Math.abs(high - low) * length > SAFETY_PRECISION) {
       const middle = (low + high) / 2;
       if (safe(middle)) low = middle;
       else high = middle;
@@ -270,7 +294,10 @@ export function isoLines(
     let low = 0;
     let high = step;
     if (!clear(...at(high))) return [];
-    for (let i = 0; i < SAFETY_HALVINGS; i++) {
+    // A sag between two points is mostly far less than a cell.
+    if (clear(...at(SAFETY_PRECISION))) high = SAFETY_PRECISION;
+    else low = SAFETY_PRECISION;
+    while (high - low > SAFETY_PRECISION) {
       const s = (low + high) / 2;
       if (clear(...at(s))) high = s;
       else low = s;
@@ -278,7 +305,17 @@ export function isoLines(
     const moved = at(high);
     return [...between(a, moved, depth + 1), moved, ...between(moved, b, depth + 1)];
   };
-  const walk = (start: number, closed: boolean) => {
+  const sideCount = next.size;
+  /** Sides traced so far: half for locating its point, half for checking the sag after it. */
+  let traced = 0;
+  /** Progress, when enough checks have run since the last. */
+  const progress = function* () {
+    traced += 0.5;
+    if (checks < CHECKS_PER_STEP) return;
+    checks = 0;
+    yield from + (to - from) * Math.min(1, traced / sideCount);
+  };
+  const walk = function* (start: number, closed: boolean) {
     const ids = [start];
     let id = start;
     for (let to = next.get(id); to !== undefined; to = next.get(id)) {
@@ -287,23 +324,29 @@ export function isoLines(
       if (closed && id === start) break;
       ids.push(id);
     }
-    const located = ids.map(point);
+    const located: [number, number][] = [];
+    for (const id of ids) {
+      located.push(point(id));
+      yield* progress();
+    }
     const points: [number, number][] = [];
     for (let i = 0; i < ids.length; i++) {
       const a = located[i] as [number, number];
       points.push(a);
       const j = i + 1 < ids.length ? i + 1 : closed ? 0 : -1;
-      if (j < 0 || !tools || !(steep(ids[i] as number) || steep(ids[j] as number))) continue;
-      points.push(...between(a, located[j] as [number, number]));
+      if (j >= 0 && tools && (steep(ids[i] as number) || steep(ids[j] as number))) {
+        points.push(...between(a, located[j] as [number, number]));
+      }
+      yield* progress();
     }
     lines.push({ points: mergeStraight(points, closed), closed });
   };
   const entered = new Set(next.values());
   for (const start of [...next.keys()]) {
-    if (!entered.has(start) && next.has(start)) walk(start, false);
+    if (!entered.has(start) && next.has(start)) yield* walk(start, false);
   }
   for (const start of [...next.keys()]) {
-    if (next.has(start)) walk(start, true);
+    if (next.has(start)) yield* walk(start, true);
   }
   return lines;
 }
@@ -395,7 +438,7 @@ function densify(points: [number, number][], spacing: number): [number, number][
  * The tool is dropped at every cell into a map of tip heights. At levels
  * from the stock top down to the floor, in equal steps no deeper than the
  * strategy's step-down, the tool's centre follows the contours where that
- * map crosses the level (`isoLines`), the model on its right (climb milling
+ * map crosses the level (`isoLinesSteps`), the model on its right (climb milling
  * with a clockwise spindle). Contours are cut from the top down, each level
  * from the nearest contour to the next; a closed one starts at its point
  * nearest the tool. The tool feeds straight to the next contour when it is
@@ -465,8 +508,9 @@ export function* waterlineSteps(
     for (let k = 1; k < steps; k++) {
       const s = k / steps;
       const z = a[2] + (b[2] - a[2]) * s;
-      const tip = checker.dropPoint(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, floor);
-      if (tip > z + AT_LEVEL) return false;
+      if (checker.reaches(a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, z + AT_LEVEL)) {
+        return false;
+      }
     }
     return true;
   };
@@ -474,7 +518,17 @@ export function* waterlineSteps(
   const levels = depthLevels(-floor, strategy.stepDown);
   const blocks = squareBlocks(tips, grid);
   for (const [index, z] of levels.entries()) {
-    const contours = isoLines(tips, grid, z, { exact: dropper, widened: checker }, blocks);
+    const levelStart =
+      FINISH_SETUP_SHARE + share * (TIPS_SHARE + (levelsShare * index) / levels.length);
+    const contours = yield* isoLinesSteps(
+      tips,
+      grid,
+      z,
+      { exact: dropper, widened: checker },
+      blocks,
+      levelStart,
+      levelStart + (share * levelsShare) / levels.length,
+    );
     const lines = contoured ? contours.flatMap((line) => clipLine(line, contoured)) : contours;
     while (lines.length > 0) {
       // The nearest contour next; a closed one from its nearest point.

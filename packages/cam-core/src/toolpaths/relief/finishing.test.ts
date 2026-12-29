@@ -33,7 +33,9 @@ import {
 } from "./finish";
 import { reliefFinishSteps } from "./finishing";
 import { type SpiralRun, spiralRuns } from "./spiral";
-import { isoLines, tipHeightsSteps } from "./waterline";
+import { isoLinesSteps, tipHeightsSteps } from "./waterline";
+
+const isoLines = (...args: Parameters<typeof isoLinesSteps>) => runSteps(isoLinesSteps(...args));
 
 function finish(
   tool: Tool,
@@ -280,6 +282,26 @@ describe("isoLines", () => {
           expect(tip).toBeLessThanOrEqual(-4 + 1e-5);
         }
       }
+    }
+  });
+
+  it("reports progress through a single contour as it traces it, not all at once", () => {
+    // One closed contour round a pillar on fine cells: plenty of safety checks.
+    const pillar = placed(12, 12, 8);
+    const mesh = new Float32Array([...rect(0, 0, 12, 12, -8), ...rect(5, 5, 7, 7, 0)]);
+    const grid = reliefGrid(modelView(pillar), 0, 0.05);
+    if (!grid) throw new Error("no grid");
+    const heights = runSteps(modelHeightsSteps(modelView(pillar), mesh, grid, 0, undefined));
+    const dropper = new ToolDropper(heights, grid, cutterProfile(endMill));
+    const tips = runSteps(tipHeightsSteps({ grid, dropper, floor: -8 }));
+    const widened = new ToolDropper(heights, grid, widenedProfile(cutterProfile(endMill), 0.001));
+    const steps = isoLinesSteps(tips, grid, -4, { exact: dropper, widened });
+    const progress: number[] = [];
+    for (let step = steps.next(); !step.done; step = steps.next()) progress.push(step.value);
+    expect(progress.length).toBeGreaterThan(2);
+    expect(progress[0]).toBeLessThan(0.5);
+    for (let i = 1; i < progress.length; i++) {
+      expect(progress[i]).toBeGreaterThanOrEqual(progress[i - 1] as number);
     }
   });
 
