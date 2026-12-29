@@ -230,8 +230,9 @@ export function* isoLinesSteps(
     let kept = 0;
     for (let i = 0; i < SAFETY_STEPS && Math.abs(high - low) > SAFETY_SPAN; i++) {
       const guess = low + ((high - low) * (liftLow - aim)) / (liftLow - liftHigh);
-      // A guess at either end of the bracket would not narrow it.
-      const s = Math.abs(guess - low) > 0 && Math.abs(guess - high) > 0 ? guess : (low + high) / 2;
+      // A guess at either end of the bracket or past it would not narrow it.
+      const s =
+        guess > Math.min(low, high) && guess < Math.max(low, high) ? guess : (low + high) / 2;
       const lifted = lift(s);
       if (lifted <= 0) {
         low = s;
@@ -349,7 +350,8 @@ export function* isoLinesSteps(
     const located: [number, number][] = [];
     for (const id of ids) {
       located.push(point(id));
-      if (counted()) yield placed / total;
+      // An open contour has a point more than the sides it starts from.
+      if (counted()) yield Math.min(1, placed / total);
     }
     const points: [number, number][] = [];
     for (let i = 0; i < ids.length; i++) {
