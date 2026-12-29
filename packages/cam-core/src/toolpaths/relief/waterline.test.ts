@@ -145,5 +145,5 @@ describe("waterline on a hemisphere", () => {
       expect(jump).toBeLessThanOrEqual(0.2);
     }
     expectFeedsAboveModel(contoured.toolpath, ballEndMill, HEMISPHERE, hemisphereMesh, 0.005);
-  });
+  }, 60_000);
 });

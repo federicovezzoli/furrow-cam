@@ -306,11 +306,14 @@ export function* isoLinesSteps(
     return [...between(a, moved, depth + 1), moved, ...between(moved, b, depth + 1)];
   };
   const sideCount = next.size;
+  /** Sides traced so far: half for locating its point, half for checking the sag after it. */
+  let traced = 0;
   /** Progress, when enough checks have run since the last. */
   const progress = function* () {
+    traced += 0.5;
     if (checks < CHECKS_PER_STEP) return;
     checks = 0;
-    yield from + ((to - from) * (sideCount - next.size)) / sideCount;
+    yield from + (to - from) * Math.min(1, traced / sideCount);
   };
   const walk = function* (start: number, closed: boolean) {
     const ids = [start];
@@ -331,8 +334,9 @@ export function* isoLinesSteps(
       const a = located[i] as [number, number];
       points.push(a);
       const j = i + 1 < ids.length ? i + 1 : closed ? 0 : -1;
-      if (j < 0 || !tools || !(steep(ids[i] as number) || steep(ids[j] as number))) continue;
-      points.push(...between(a, located[j] as [number, number]));
+      if (j >= 0 && tools && (steep(ids[i] as number) || steep(ids[j] as number))) {
+        points.push(...between(a, located[j] as [number, number]));
+      }
       yield* progress();
     }
     lines.push({ points: mergeStraight(points, closed), closed });

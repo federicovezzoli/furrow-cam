@@ -350,6 +350,20 @@ describe("ToolDropper", () => {
       }
     }
   });
+
+  it("is lifted by a cell right at the cutter's edge, as dropping the tool is", () => {
+    // Column 95's centre is exactly a 1 mm end mill's radius away; summing cell
+    // widths across its chunk would land just short of it.
+    const columns = 128;
+    const grid = { columns, rows: 1, cellWidth: 0.025, cellHeight: 0.025 };
+    const heights = new Float32Array(columns).fill(-5);
+    heights[95] = 0;
+    const dropper = new ToolDropper(heights, grid, cutterProfile({ ...endMill, diameter: 1 }));
+    const x = 2.8875;
+    const tip = dropper.dropPoint(x, 0.0125, -Infinity);
+    expect(tip).toBe(0);
+    expect(dropper.reaches(x, 0.0125, -1)).toBe(true);
+  });
 });
 
 describe("simplifyHeights", () => {

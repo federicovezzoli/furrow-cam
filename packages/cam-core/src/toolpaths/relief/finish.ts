@@ -493,7 +493,7 @@ export class ToolDropper {
           if (high <= level) continue;
           // Nor can the chunk's highest cell where the chunk is nearest the axis.
           const left = (chunk * CHUNK + 0.5) * cellWidth;
-          const right = left + (CHUNK - 1) * cellWidth;
+          const right = (chunk * CHUNK + CHUNK - 0.5) * cellWidth;
           const near = Math.max(0, left - x, x - right);
           const nearest2 = near * near + dy2;
           if (nearest2 > radius2) continue;
