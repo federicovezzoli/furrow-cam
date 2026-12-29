@@ -28,6 +28,11 @@ export type TerrainSettings = {
   exaggeration: number;
   /** The model's thickness under its lowest point, in mm. */
   base: number;
+  /**
+   * The altitude in metres below which the terrain is flat, for lakes and coasts
+   * (PRD-0014 T10); `null` or absent keeps every height.
+   */
+  lowest?: number | null;
 };
 
 /** The exaggeration's range and default (PRD-0014 T4). */
@@ -270,7 +275,11 @@ function buildTerrain(
 
   const longest = Math.max(area.max[0] - area.min[0], area.max[1] - area.min[1]);
   const scale = settings.longestSide / longest;
-  const top = metres.map((h) => (h - low) * scale * settings.exaggeration + settings.base);
+  // Below `lowest` everything sits on the base; the heights reported stay the sampled ones.
+  const floor = settings.lowest == null ? low : Math.max(low, settings.lowest);
+  const top = metres.map(
+    (h) => (Math.max(h, floor) - floor) * scale * settings.exaggeration + settings.base,
+  );
   const { positions, indices } = heightGridMesh({
     nx,
     ny,
