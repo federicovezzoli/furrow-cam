@@ -26,6 +26,7 @@ import {
 import type { Toolpath, ToolpathMove } from "../toolpath";
 import {
   modelHeightsSteps,
+  RELIEF_TOLERANCE,
   reliefGrid,
   runSteps,
   ToolDropper,
@@ -33,7 +34,7 @@ import {
 } from "./finish";
 import { reliefFinishSteps } from "./finishing";
 import { type SpiralRun, spiralRuns } from "./spiral";
-import { isoLines, tipHeightsSteps } from "./waterline";
+import { isoLines, isoLinesSteps, tipHeightsSteps } from "./waterline";
 
 function finish(
   tool: Tool,
@@ -281,6 +282,46 @@ describe("isoLines", () => {
         }
       }
     }
+  });
+
+  it("places points on the pillar's sides clear of it, within the tolerance of touching it", () => {
+    const pillar = placed(12, 12, 8);
+    const mesh = new Float32Array([...rect(0, 0, 12, 12, -8), ...rect(5, 5, 7, 7, 0)]);
+    const grid = reliefGrid(modelView(pillar), 0, 0.1);
+    if (!grid) throw new Error("no grid");
+    const heights = runSteps(modelHeightsSteps(modelView(pillar), mesh, grid, 0, undefined));
+    const dropper = new ToolDropper(heights, grid, cutterProfile(endMill));
+    const tips = runSteps(tipHeightsSteps({ grid, dropper, floor: -8 }));
+    const widened = new ToolDropper(heights, grid, widenedProfile(cutterProfile(endMill), 0.001));
+    const [line] = isoLines(tips, grid, -4, { exact: dropper, widened });
+    const radius = endMill.diameter / 2;
+    expect(line?.points.length).toBeGreaterThan(20);
+    // Grid coordinates start at the model's corner here. The tool meets the
+    // pillar at the centres of its cells, which span 5.05 to 6.95 both ways.
+    for (const [x, y] of line?.points ?? []) {
+      const distance = Math.hypot(
+        Math.max(0, Math.abs(x - 6) - 0.95),
+        Math.max(0, Math.abs(y - 6) - 0.95),
+      );
+      expect(distance).toBeGreaterThanOrEqual(radius);
+      expect(distance).toBeLessThanOrEqual(radius + RELIEF_TOLERANCE);
+    }
+  });
+
+  it("reports the share of the points placed as it goes, and ends with the same lines", () => {
+    // A cone 100 cells across, crossing the level on a ring of some 300 sides.
+    const cone = { columns: 100, rows: 100, cellWidth: 1, cellHeight: 1 };
+    const values = Array.from({ length: 100 * 100 }, (_, i) =>
+      Math.max(0, 50 - Math.hypot((i % 100) - 49.5, Math.floor(i / 100) - 49.5)),
+    );
+    const steps = isoLinesSteps(values, cone, 3);
+    const shares: number[] = [];
+    let step = steps.next();
+    for (; !step.done; step = steps.next()) shares.push(step.value);
+    expect(shares.length).toBeGreaterThan(0);
+    expect(shares).toEqual([...shares].sort((a, b) => a - b));
+    expect(shares.every((share) => share > 0 && share <= 1)).toBe(true);
+    expect(step.value).toEqual(isoLines(values, cone, 3));
   });
 
   it("is empty where nothing crosses the level", () => {

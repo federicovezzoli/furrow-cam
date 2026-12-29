@@ -16,6 +16,7 @@ import {
   reachesPastModel,
   remainingRuns,
   rowRuns,
+  runSteps,
   ToolDropper,
   toStock,
   widened,
@@ -34,8 +35,8 @@ export const AT_LEVEL = 1e-5;
 /** Rows of tips dropped between two progress reports. */
 const ROWS_PER_STEP = 32;
 
-/** Of the progress after the setup, what the map of tip heights takes. */
-const TIPS_SHARE = 0.5;
+/** Of the progress after the setup, what the map of tip heights takes: little next to the contours' checks. */
+const TIPS_SHARE = 0.2;
 
 /** Of the progress after the setup, what finding and filling the shallow areas takes, for `fillShallow`. */
 const FILL_SHARE = 0.2;
@@ -53,8 +54,24 @@ const CLEARANCE = 0.001;
 /** How many times a move between contour points is halved, at most, to keep it clear of the model. */
 const SAFETY_SPLITS = 6;
 
-/** Halvings that bring a contour point that would cut into the model back towards safety. */
+/** Halvings that bring a move between contour points clear of the model. */
 const SAFETY_HALVINGS = 12;
+
+/**
+ * Drops of the tool, at most, that place a contour point on a steep side of
+ * a square, clear of the model. Each is a full drop, most of waterline
+ * finishing's work, so the search stops once the point is clear with the
+ * tool within `SAFETY_LIFT` below the level (on a side steep enough to be
+ * checked, within twice that of the contour), or within `SAFETY_SPAN` of the
+ * side (0.003 mm at `RELIEF_CELL_SIZE`) of it: both well inside
+ * `RELIEF_TOLERANCE`.
+ */
+const SAFETY_STEPS = 12;
+const SAFETY_LIFT = 0.002;
+const SAFETY_SPAN = 1 / 32;
+
+/** Contour points placed between two progress reports of `isoLinesSteps`. */
+const POINTS_PER_STEP = 256;
 
 /**
  * The tool dropped onto the model at the centre of every cell of the setup's
@@ -150,8 +167,24 @@ export function isoLines(
   tools: SafetyTools | null = null,
   blocks: SquareBlocks = squareBlocks(values, grid),
 ): IsoLine[] {
+  return runSteps(isoLinesSteps(values, grid, level, tools, blocks));
+}
+
+/**
+ * `isoLines`, yielding the fraction of the contour points placed every
+ * `POINTS_PER_STEP` of them: checking them against the tool is most of
+ * waterline finishing's work.
+ */
+export function* isoLinesSteps(
+  values: ArrayLike<number>,
+  grid: HeightmapGrid,
+  level: number,
+  tools: SafetyTools | null = null,
+  blocks: SquareBlocks = squareBlocks(values, grid),
+): Generator<number, IsoLine[]> {
   const { columns, rows, cellWidth, cellHeight } = grid;
   const step = Math.min(cellWidth, cellHeight);
+  const threshold = level + AT_LEVEL;
   const above = (cell: number) => (values[cell] as number) > level + AT_LEVEL;
   /** The cells at either end of the side `id` of a square: from a cell to the next one right (even) or up (odd). */
   const ends = (id: number) => {
@@ -167,7 +200,8 @@ export function isoLines(
   /** Whether the tool at `[x, y]` stays at or below the level: widened by `CLEARANCE`, or exactly. */
   const clear = (x: number, y: number, exactly = false) =>
     !tools ||
-    (exactly ? tools.exact : tools.widened).dropPoint(x, y, -Infinity) <= level + AT_LEVEL;
+    // From the level up: cells below it can't decide, and are skipped.
+    (exactly ? tools.exact : tools.widened).dropPoint(x, y, threshold) <= threshold;
   /** Where the contour crosses the side `id` of a square. */
   const point = (id: number): [number, number] => {
     const [p, q] = ends(id);
@@ -180,15 +214,37 @@ export function isoLines(
     const qy = (Math.floor(q / columns) + 0.5) * cellHeight;
     const at = (s: number): [number, number] => [px + (qx - px) * s, py + (qy - py) * s];
     if (!tools || !steep(id)) return at(t);
-    const safe = (s: number) => clear(...at(s));
-    if (safe(t)) return at(t);
-    // The cell below the level is safe: its tip is one of `values`.
-    let low = vp <= level + AT_LEVEL ? 0 : 1;
-    let high = t;
-    for (let i = 0; i < SAFETY_HALVINGS; i++) {
-      const middle = (low + high) / 2;
-      if (safe(middle)) low = middle;
-      else high = middle;
+    // How far the widened tool at `s` reaches above the level, whose root
+    // is searched for by false position (the Illinois variant), ending on
+    // the safe side. Lower than the safe end it needn't tell.
+    const lift = (s: number) => tools.widened.dropPoint(...at(s), threshold + liftLow) - threshold;
+    // The cell below the level is safe, and the other one isn't: their tips
+    // are among `values`, so the search starts between them with no drop.
+    let low = vp <= threshold ? 0 : 1;
+    let liftLow = Math.min(0, (low === 0 ? vp : vq) - threshold);
+    let high = 1 - low;
+    let liftHigh = (high === 0 ? vp : vq) - threshold;
+    // Aimed a little below the level, so guesses mostly land on the safe side.
+    const aim = -SAFETY_LIFT / 2;
+    // Which end the last guess replaced: the other one's lift halves when it is replaced twice.
+    let kept = 0;
+    for (let i = 0; i < SAFETY_STEPS && Math.abs(high - low) > SAFETY_SPAN; i++) {
+      const guess = low + ((high - low) * (liftLow - aim)) / (liftLow - liftHigh);
+      // A guess at either end of the bracket would not narrow it.
+      const s = Math.abs(guess - low) > 0 && Math.abs(guess - high) > 0 ? guess : (low + high) / 2;
+      const lifted = lift(s);
+      if (lifted <= 0) {
+        low = s;
+        liftLow = lifted;
+        if (-lifted <= SAFETY_LIFT) break;
+        if (kept === 1) liftHigh /= 2;
+        kept = 1;
+      } else {
+        high = s;
+        liftHigh = lifted;
+        if (kept === -1) liftLow /= 2;
+        kept = -1;
+      }
     }
     return at(low);
   };
@@ -200,7 +256,6 @@ export function isoLines(
   const sides = [0, 0, 0, 0];
   const corners = [0, 0, 0, 0];
   const isAbove = [false, false, false, false];
-  const threshold = level + AT_LEVEL;
   for (let block = 0; block < blocks.low.length; block++) {
     if (
       !((blocks.low[block] as number) <= threshold && (blocks.high[block] as number) > threshold)
@@ -278,7 +333,11 @@ export function isoLines(
     const moved = at(high);
     return [...between(a, moved, depth + 1), moved, ...between(moved, b, depth + 1)];
   };
-  const walk = (start: number, closed: boolean) => {
+  const total = next.size;
+  let placed = 0;
+  /** Placed one more point, every `POINTS_PER_STEP` of which is a step. */
+  const counted = () => ++placed % POINTS_PER_STEP === 0;
+  function* walk(start: number, closed: boolean): Generator<number, void> {
     const ids = [start];
     let id = start;
     for (let to = next.get(id); to !== undefined; to = next.get(id)) {
@@ -287,7 +346,11 @@ export function isoLines(
       if (closed && id === start) break;
       ids.push(id);
     }
-    const located = ids.map(point);
+    const located: [number, number][] = [];
+    for (const id of ids) {
+      located.push(point(id));
+      if (counted()) yield placed / total;
+    }
     const points: [number, number][] = [];
     for (let i = 0; i < ids.length; i++) {
       const a = located[i] as [number, number];
@@ -297,13 +360,13 @@ export function isoLines(
       points.push(...between(a, located[j] as [number, number]));
     }
     lines.push({ points: mergeStraight(points, closed), closed });
-  };
+  }
   const entered = new Set(next.values());
   for (const start of [...next.keys()]) {
-    if (!entered.has(start) && next.has(start)) walk(start, false);
+    if (!entered.has(start) && next.has(start)) yield* walk(start, false);
   }
   for (const start of [...next.keys()]) {
-    if (next.has(start)) walk(start, true);
+    if (next.has(start)) yield* walk(start, true);
   }
   return lines;
 }
@@ -473,8 +536,14 @@ export function* waterlineSteps(
 
   const levels = depthLevels(-floor, strategy.stepDown);
   const blocks = squareBlocks(tips, grid);
+  /** Where the progress of level `index` starts, done the fraction `done` of it. */
+  const atLevel = (index: number, done: number) =>
+    FINISH_SETUP_SHARE + share * (TIPS_SHARE + (levelsShare * (index + done)) / levels.length);
   for (const [index, z] of levels.entries()) {
-    const contours = isoLines(tips, grid, z, { exact: dropper, widened: checker }, blocks);
+    const contourSteps = isoLinesSteps(tips, grid, z, { exact: dropper, widened: checker }, blocks);
+    let placing = contourSteps.next();
+    for (; !placing.done; placing = contourSteps.next()) yield atLevel(index, placing.value);
+    const contours = placing.value;
     const lines = contoured ? contours.flatMap((line) => clipLine(line, contoured)) : contours;
     while (lines.length > 0) {
       // The nearest contour next; a closed one from its nearest point.
@@ -531,7 +600,7 @@ export function* waterlineSteps(
         previous = path[b] as [number, number, number];
       }
     }
-    yield FINISH_SETUP_SHARE + share * (TIPS_SHARE + (levelsShare * (index + 1)) / levels.length);
+    yield atLevel(index, 1);
   }
   if (strategy.fillShallow) {
     const spacing = (finishingDiameter(tool) * params.stepOver) / 100;
