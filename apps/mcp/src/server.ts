@@ -307,7 +307,7 @@ export function createServer(projects: Projects = createProjects(), library = li
     "import_terrain",
     {
       title: "Make a terrain from a map area",
-      description: `Makes a relief model of a real place from open elevation data and adds it to a project as a model, as the app's Terrain from a map does: placed at the chosen size, centred on the stock, its top at the stock top, then machined like any model (add_relief_rough, add_relief_finish). The area is a rectangle or ellipse (a square or circle has equal sides) about a centre, or a ring of points. The centre is latitude and longitude ("45.92, 9.39") or a full Google Maps or OpenStreetMap link; place names are not searched, so give coordinates you know or ask the user for a link. At most ${MAX_TERRAIN_SPAN / 1000} km across. This is the one tool that uses the network: it downloads the area's elevation tiles from Mapterhorn (tiles.mapterhorn.com), which receives the user's IP address and which tiles they are, and nothing else. Detail is as fine as the STL limits allow. Returns the model's id, size in mm, lowest and highest heights in metres, detail (ground metres and mm per cell), the credit the data asks for (give it to the user), and the project summary.`,
+      description: `Makes a relief model of a real place from open elevation data and adds it to a project as a model, as the app's Terrain from a map does: placed at the chosen size, centred on the stock, its top at the stock top, then machined like any model (add_relief_rough, add_relief_finish). The area is a rectangle or ellipse (a square or circle has equal sides) about a centre, or a ring of points. The centre is latitude and longitude ("45.92, 9.39") or a full Google Maps or OpenStreetMap link; place names are not searched, so give coordinates you know or ask the user for a link. At most ${MAX_TERRAIN_SPAN / 1000} km across. This is the one tool that uses the network: it downloads the area's elevation tiles from Mapterhorn (tiles.mapterhorn.com), which receives the user's IP address and which tiles they are, and nothing else. Detail is as fine as the STL limits allow. Returns the model's id, size in mm, lowest and highest heights in metres (as sampled, before any flattening), the altitude it is flat below if given, detail (ground metres and mm per cell), the credit the data asks for (give it to the user), and the project summary.`,
       inputSchema: {
         path: projectPath,
         centre: z
@@ -351,6 +351,12 @@ export function createServer(projects: Projects = createProjects(), library = li
           .min(TERRAIN_BASE.min)
           .default(TERRAIN_BASE.initial)
           .describe("The model's thickness under its lowest point, in mm."),
+        lowest: z
+          .number()
+          .optional()
+          .describe(
+            "An altitude in metres above sea level below which the terrain is flat, on the base, for lakes and coasts (0 flattens the sea floor). Leave it out to keep every height.",
+          ),
         stl: z
           .string()
           .optional()
@@ -518,13 +524,20 @@ export function createServer(projects: Projects = createProjects(), library = li
     {
       title: "Make drawings from a model's flat faces",
       description:
-        "Adds a drawing of a model's flat, upward-facing levels and its outline, where the model lies now, as the app's Drawings from model button does: one shape per level, on a layer named after its height (\"Z -6 mm\"), and the outline on the layer \"Outline\". Round holes come out as circles. Use it for a 2.5D part (flat floors, vertical walls, through holes): a pocket per level down to its depth, a profile on the outline and drill operations on the holes machine it faster and cleaner than relief roughing and finishing. The drawing doesn't follow the model if it is moved or turned later: make it again. Returns the drawing's id and its levels' depths below the stock top in millimetres, from the top down; an empty list means the model has no flat faces and the drawing holds only its outline.",
-      inputSchema: { path: projectPath, id: itemId },
+        "Adds a drawing of a model's flat, upward-facing levels and its outline, where the model lies now, as the app's Drawings from model button does: one shape per level, on a layer named after its height (\"Z -6 mm\"), and the outline on the layer \"Outline\". Round holes come out as circles. Use it for a 2.5D part (flat floors, vertical walls, through holes): a pocket per level down to its depth, a profile on the outline and drill operations on the holes machine it faster and cleaner than relief roughing and finishing. The drawing doesn't follow the model if it is moved or turned later: make it again. In a two-sided project, side: \"bottom\" draws the model as the bottom side sees it, from below: its flat faces looking down, on layers named after their height below the bottom face, as targets for the bottom side's operations; the shapes lie in stock coordinates as usual. Returns the drawing's id and its levels' depths below that side's face in millimetres, from the face down; an empty list means the model has no flat faces that way and the drawing holds only its outline.",
+      inputSchema: {
+        path: projectPath,
+        id: itemId,
+        side: z
+          .enum(["top", "bottom"])
+          .optional()
+          .describe("Which side of a two-sided project to draw it from; the top if left out."),
+      },
     },
-    ({ path, id }) =>
+    ({ path, id, side = "top" }) =>
       respond(async () => {
         const project = await projects.get(path);
-        return drawingsFromModel(project, id);
+        return drawingsFromModel(project, id, side);
       }),
   );
 

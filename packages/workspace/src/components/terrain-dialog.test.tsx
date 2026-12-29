@@ -180,6 +180,33 @@ describe("TerrainDialog's steps", () => {
     expect(screen.getByRole("button", { name: "Next" })).toHaveProperty("disabled", false);
   });
 
+  it("flattens the terrain below an altitude within the area's heights (T10)", async () => {
+    await openWithArea();
+    expect(generate.mock.lastCall?.[1]).toMatchObject({ lowest: null });
+    expect(screen.queryByLabelText(/^Altitude/)).toBeNull();
+
+    const previews = generate.mock.calls.length;
+    fireEvent.click(screen.getByLabelText("Flat below an altitude"));
+    // Starts at the area's lowest point, which is above the sea.
+    await waitFor(() => expect(generate.mock.calls.length).toBe(previews + 1));
+    expect(generate.mock.lastCall?.[1]).toMatchObject({ lowest: 400 });
+
+    const altitude = screen.getByLabelText(/^Altitude/);
+    fireEvent.change(altitude, { target: { value: "900" } });
+    fireEvent.blur(altitude);
+    await waitFor(() => expect(generate.mock.lastCall?.[1]).toMatchObject({ lowest: 900 }));
+    // Above the highest point the area has is refused.
+    const calls = generate.mock.calls.length;
+    fireEvent.change(altitude, { target: { value: "3000" } });
+    fireEvent.blur(altitude);
+    expect(altitude.getAttribute("aria-invalid")).toBe("true");
+    expect(generate.mock.calls.length).toBe(calls);
+
+    fireEvent.click(screen.getByLabelText("Flat below an altitude"));
+    expect(screen.queryByLabelText(/^Altitude/)).toBeNull();
+    await waitFor(() => expect(generate.mock.lastCall?.[1]).toMatchObject({ lowest: null }));
+  });
+
   it("browses the map until a shape is picked, and again once it is drawn", async () => {
     renderWorkspace(<TerrainButton />, createMemoryHost({ document: createProjectDocument() }));
     fireEvent.click(screen.getByRole("button", { name: "Terrain from a map" }));

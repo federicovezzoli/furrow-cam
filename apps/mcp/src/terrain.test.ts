@@ -82,6 +82,31 @@ describe("importTerrain", { timeout: 30_000 }, () => {
     expect(project.meshes.get(model?.sha256 ?? "")).toEqual(stl);
   });
 
+  it("flattens the terrain below the altitude given, and says so (PRD-0014 T10)", async () => {
+    const plain = await importTerrain(async () => project, { ...request, longestSide: 100 });
+    expect(plain).not.toHaveProperty("lowest");
+    const [low, high] = plain.heights as [number, number];
+    const lowest = (low + high) / 2;
+    const result = await importTerrain(async () => project, {
+      ...request,
+      longestSide: 100,
+      lowest,
+    });
+    expect(result.lowest).toBe(lowest);
+    // The heights are the area's own; only the model is flatter.
+    expect(result.heights).toEqual(plain.heights);
+    expect(result.size[2]).toBeLessThan(plain.size[2] ?? 0);
+
+    const ring = shapeRing([9.39, 45.92], "rectangle", 2, 1);
+    const plan = planTerrain(ring, limits, MAX_ELEVATION_ZOOM);
+    const heights = decodeTerrarium(pixels);
+    const tiles = plan.tiles.map((key) => ({ ...key, heights }));
+    const settings = { longestSide: 100, exaggeration: 1.5, base: 3, lowest };
+    const { stl } = terrainMesh(ring, plan, settings, tiles);
+    const model = project.store.getState().document.models.find(({ id }) => id === result.id);
+    expect(project.meshes.get(model?.sha256 ?? "")).toEqual(stl);
+  });
+
   it("fits the stock less its border by default, and refuses a larger side", async () => {
     const message = await refusal(
       importTerrain(async () => project, { ...request, longestSide: 10_000 }),

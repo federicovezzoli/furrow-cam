@@ -45,7 +45,7 @@
     "@furrow/post": "workspace:*",
     "@furrow/ui": "workspace:*",
     "@furrow/workspace": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@types/node": "^24",
     "esbuild": "^0.28.2",
     "typescript": "catalog:",
