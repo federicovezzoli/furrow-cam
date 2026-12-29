@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   expectFeedsAboveModel,
   finishing,
+  HEMISPHERE,
+  hemisphereMesh,
   lifts,
   PYRAMID,
   pyramidMesh,
@@ -105,5 +107,43 @@ describe("waterline links", () => {
     );
     expect(middle.length).toBeGreaterThan(0);
     expectFeedsAboveModel(toolpath, endMill, STEP, stepMesh, 0.005);
+  });
+});
+
+describe("waterline on a hemisphere", () => {
+  // The benchmark from #743: a dome steep enough that most contour points
+  // need their safety checked. Bounds are loose for slow CI machines; locally
+  // waterline takes under 4× as long as parallel, with no stretch over ~50 ms.
+  const timed = (strategy: Parameters<typeof finishing>[1]) => {
+    const steps = reliefFinishSteps(
+      finishing(ballEndMill, strategy),
+      HEMISPHERE,
+      hemisphereMesh,
+      reliefOptions,
+    );
+    const start = performance.now();
+    let last = start;
+    let gap = 0;
+    const progress: number[] = [];
+    for (let step = steps.next(); ; step = steps.next()) {
+      const now = performance.now();
+      gap = Math.max(gap, now - last);
+      last = now;
+      if (step.done) return { ms: last - start, gap, progress, toolpath: step.value };
+      progress.push(step.value);
+    }
+  };
+
+  it("finishes in a few times parallel's time, reporting progress often and evenly", () => {
+    const parallel = timed({ type: "parallel", angle: 0, direction: "zigzag" });
+    const contoured = timed(waterline(0.5));
+    expect(contoured.ms).toBeLessThan(8 * parallel.ms);
+    expect(contoured.gap).toBeLessThan(250);
+    for (let i = 1; i < contoured.progress.length; i++) {
+      const jump = (contoured.progress[i] as number) - (contoured.progress[i - 1] as number);
+      expect(jump).toBeGreaterThan(-1e-9);
+      expect(jump).toBeLessThanOrEqual(0.2);
+    }
+    expectFeedsAboveModel(contoured.toolpath, ballEndMill, HEMISPHERE, hemisphereMesh, 0.005);
   });
 });

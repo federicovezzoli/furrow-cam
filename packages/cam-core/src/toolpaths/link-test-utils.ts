@@ -89,6 +89,37 @@ export const twinMesh = new Float32Array([
   ...[19, 11, -8, 19, 1, -8, 24, 6, -4],
 ]);
 
+/**
+ * A faceted dome of `radius`, `segments` round and `rings` up, centred on
+ * `[radius, radius]`: its top at 0, its rim at `-radius`.
+ */
+export function domeMesh(radius: number, segments: number, rings: number): Float32Array {
+  const at = (ring: number, segment: number): number[] => {
+    const up = ((ring / rings) * Math.PI) / 2;
+    const round = (segment / segments) * 2 * Math.PI;
+    const across = radius * Math.cos(up);
+    return [
+      radius + across * Math.cos(round),
+      radius + across * Math.sin(round),
+      radius * Math.sin(up) - radius,
+    ];
+  };
+  const triangles: number[] = [];
+  for (let ring = 0; ring < rings; ring++) {
+    for (let segment = 0; segment < segments; segment++) {
+      const [a, b] = [at(ring, segment), at(ring, segment + 1)];
+      const [c, d] = [at(ring + 1, segment), at(ring + 1, segment + 1)];
+      triangles.push(...a, ...b, ...d);
+      if (ring + 1 < rings) triangles.push(...a, ...d, ...c);
+    }
+  }
+  return new Float32Array(triangles);
+}
+
+/** A 50 mm dome, 25 mm high: the benchmark in #743. */
+export const HEMISPHERE = placed(50, 50, 25);
+export const hemisphereMesh = domeMesh(25, 64, 16);
+
 /** A closed shape through `corners`, from the first. */
 export function polygonShape(id: string, corners: [number, number][]): Shape {
   const [start = [0, 0], ...rest] = corners;

@@ -330,6 +330,26 @@ describe("ToolDropper", () => {
     expect(drop(tool, 11)).toBeCloseTo(-4 - 1.1 * slope, 1);
     expect(drop(tool, 15)).toBe(-10);
   });
+
+  it("says whether the tip is above a level just as dropping the tool there does", () => {
+    // Over the wall's edge, the discs and past the model, with a floor off it.
+    const discs = [{ x: 21, y: 5, radius: 1, top: -7 }];
+    for (const tool of [endMill, ballEndMill, vBit]) {
+      for (const outside of [-Infinity, -9]) {
+        const dropper = new ToolDropper(heights, grid, cutterProfile(tool), discs, outside);
+        for (let x = -2; x < 24; x += 0.37) {
+          for (let y = -1; y < 12; y += 0.53) {
+            for (const by of [0, 0.001]) {
+              const tip = dropper.dropPoint(x, y, -Infinity, by);
+              for (const level of [tip - 1, tip - 1e-6, tip, tip + 1e-6, tip + 1, -20]) {
+                expect(dropper.reaches(x, y, level, by)).toBe(tip > level);
+              }
+            }
+          }
+        }
+      }
+    }
+  });
 });
 
 describe("simplifyHeights", () => {

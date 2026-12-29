@@ -33,7 +33,9 @@ import {
 } from "./finish";
 import { reliefFinishSteps } from "./finishing";
 import { type SpiralRun, spiralRuns } from "./spiral";
-import { isoLines, tipHeightsSteps } from "./waterline";
+import { isoLinesSteps, tipHeightsSteps } from "./waterline";
+
+const isoLines = (...args: Parameters<typeof isoLinesSteps>) => runSteps(isoLinesSteps(...args));
 
 function finish(
   tool: Tool,
