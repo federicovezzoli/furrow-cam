@@ -15,7 +15,7 @@
     "@furrow/document": "workspace:*",
     "clipper2-ts": "3.0.1",
     "delaunator": "^5.1.0",
-    "earcut": "3.2.5",
+    "earcut": "3.3.0",
     "opentype.js": "2.0.2"
   },
   "devDependencies": {
