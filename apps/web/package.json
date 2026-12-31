@@ -60,7 +60,7 @@
     "dotenv": "18.0.10",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
-    "prisma": "7.10.1",
+    "prisma": "8.0.1",
     "shadcn": "^4.24.1",
     "tailwindcss": "^4",
     "tw-animate-css": "^1.5.0",
